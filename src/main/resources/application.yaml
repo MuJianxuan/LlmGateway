@@ -1,0 +1,55 @@
+spring:
+  application:
+    name: llmGateway
+
+  # 数据源配置 (DataSource Configuration)
+  datasource:
+    # SQLite JDBC URL - 在项目根目录下创建 data.db 文件
+    url: jdbc:sqlite:./data.db
+    # SQLite JDBC 驱动类名
+    driver-class-name: org.sqlite.JDBC
+    # 数据库用户名和密码 (SQLite通常不需要)
+    username:
+    password:
+
+    # HikariCP 连接池配置
+    hikari:
+      # 连接池允许的最大连接数。对于SQLite设置小一些即可
+      maximum-pool-size: 5
+      # 连接在池中空闲的最长时间（毫秒）
+      idle-timeout: 30000
+      # 连接的最大生命周期（毫秒）
+      max-lifetime: 1800000
+      # 等待从连接池获取连接的超时时间（毫秒）
+      connection-timeout: 30000
+
+  # JPA (Hibernate) 配置
+  jpa:
+    # 指定数据库方言
+    database-platform: org.hibernate.community.dialect.SQLiteDialect
+    # DDL 自动化策略
+    hibernate:
+      ddl-auto: update
+    # 在日志中显示执行的 SQL 语句
+    show-sql: true
+    # 格式化显示的 SQL
+    properties:
+      hibernate:
+        format_sql: true
+
+# 服务器配置
+server:
+  port: 8080
+
+# 日志配置
+logging:
+  level:
+    org.hibernate.SQL: DEBUG
+    org.hibernate.type.descriptor.sql.BasicBinder: TRACE
+    org.ai.llmGateway: DEBUG
+    org.ai.llmGateway.aspect.ApiLogAspect: INFO
+    org.ai.llmGateway.controller: INFO
+    root: info
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
