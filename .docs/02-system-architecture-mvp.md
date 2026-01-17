@@ -297,6 +297,105 @@ frontend/
 - 流式响应处理
 - 错误响应标准化
 
+**核心依赖**:
+```xml
+<!-- OpenAI Java SDK -->
+<dependency>
+    <groupId>com.openai</groupId>
+    <artifactId>openai-java</artifactId>
+    <version>0.28.0</version>
+</dependency>
+
+<!-- Anthropic Java SDK -->
+<dependency>
+    <groupId>com.anthropic</groupId>
+    <artifactId>anthropic-sdk-java</artifactId>
+    <version>0.22.0</version>
+</dependency>
+```
+
+**协议转换架构**:
+```
+┌───────────────────────────────────────────────────────────────┐
+│                     协议转换层 (ProtocolAdapter)               │
+├───────────────────────────────────────────────────────────────┤
+│                                                               │
+│  ┌──────────────────┐         ┌──────────────────┐          │
+│  │ OpenAI Adapter   │         │ Anthropic Adapter│          │
+│  ├──────────────────┤         ├──────────────────┤          │
+│  │ 请求转换:        │         │ 请求转换:        │          │
+│  │ Anthropic→OpenAI │         │ OpenAI→Anthropic │          │
+│  ├──────────────────┤         ├──────────────────┤          │
+│  │ 响应转换:        │         │ 响应转换:        │          │
+│  │ OpenAI→Anthropic │         │ Anthropic→OpenAI │          │
+│  └──────────────────┘         └──────────────────┘          │
+│                                                               │
+└───────────────────────────────────────────────────────────────┘
+```
+
+**OpenAI ↔ Anthropic 参数映射**:
+
+| OpenAI参数 | Anthropic参数 | 映射逻辑 | 特殊处理 |
+|-----------|---------------|---------|---------|
+| model | model | 直接映射 | 需通过模型别名表转换 |
+| messages | messages | 映射role和content | system→system, user→user, assistant→assistant |
+| temperature | temperature | 限制在[0.0, 1.0] | 如果OpenAI传入>1.0，截断为1.0 |
+| max_tokens | max_tokens | 直接映射 | OpenAI: max_completion_tokens |
+| top_p | top_p | 直接映射 | 两边范围相同 |
+| stream | stream | 固定为true (SSE) | OpenAI支持，Anthropic强制流式 |
+| stop | stop_sequences | 数组→数组 | OpenAI: string或array, Anthropic: array |
+
+**SSE流式响应格式**:
+
+OpenAI格式:
+```
+data: {"choices":[{"delta":{"content":"Hello"}}]}
+data: [DONE]
+```
+
+Anthropic格式:
+```
+data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"Hello"}}
+data: {"type":"message_stop"}
+```
+
+**流式响应处理流程**:
+```
+客户端请求
+    ↓
+识别协议类型
+    ↓
+选择转换器 (OpenAI或Anthropic)
+    ↓
+转换请求格式
+    ↓
+调用提供商API (流式)
+    ↓
+接收SSE流
+    ↓
+逐行解析并转换
+    ↓
+转换为目标协议格式
+    ↓
+实时发送给客户端
+    ↓
+流结束标记
+```
+
+**错误响应格式**:
+```json
+{
+  "error": {
+    "code": "PROTOCOL_CONVERSION_ERROR",
+    "message": "Failed to convert request format",
+    "details": {
+      "field": "messages",
+      "reason": "Invalid message structure for Anthropic API"
+    }
+  }
+}
+```
+
 ##### 4. 监控服务 (MonitorService)
 **职责**:
 - 异步记录请求日志 (不阻塞主流程)
@@ -325,14 +424,163 @@ frontend/
   - 速率限制计数器 (滑动窗口)
   - 模型别名映射 (静态数据)
 
+#### ER图
+
+```
+┌─────────────────┐       ┌─────────────────┐       ┌─────────────────┐
+│    providers    │       │    channels     │       │    api_keys     │
+├─────────────────┤       ├─────────────────┤       ├─────────────────┤
+│ id (PK)         │──┐    │ id (PK)         │──┐    │ id (PK)         │
+│ name            │  │    │ name            │  │    │ key_hash        │
+│ provider_type   │  │    │ provider_id (FK)│─┘    │ name            │
+│ api_key_encrypt │  │    │ model_alias     │  │    │ enabled         │
+│ base_url        │  │    │ model_name      │  │    │ rate_limit_rpm  │
+│ enabled         │  │    │ weight          │  │    │ rate_limit_rpd  │
+│ created_at      │  │    │ timeout_ms      │  │    │ created_at      │
+└─────────────────┘  │    │ max_retries     │  │    └─────────────────┘
+                     │    │ enabled         │  │           │
+                     │    │ created_at      │  │           │ 1
+                     │    └─────────────────┘  │           │
+                     │                         │           │ N
+                     │                         │           │
+                     └─────────────────────────┴───────────┘
+                                        │
+                                        │ N
+                                        ▼
+                              ┌─────────────────┐
+                              │  request_logs   │
+                              ├─────────────────┤
+                              │ id (PK)         │
+                              │ api_key_id (FK) │
+                              │ channel_id (FK) │
+                              │ request_hash    │
+                              │ request_body    │
+                              │ response_body   │
+                              │ status_code     │
+                              │ latency_ms      │
+                              │ token_count     │
+                              │ created_at      │
+                              └─────────────────┘
+
+┌─────────────────┐
+│   statistics    │
+├─────────────────┤
+│ id (PK)         │
+│ channel_id (FK) │
+│ metric_hour     │
+│ request_count   │
+│ success_count   │
+│ error_count     │
+│ total_tokens    │
+│ total_latency_ms│
+│ created_at      │
+└─────────────────┘
+```
+
+#### Database Table Schema
+
+##### 1. providers - 提供商配置表
+
+**职责**: 存储LLM提供商的配置信息（API密钥、基础URL等）
+
+| 字段名 | 类型 | 约束 | 默认值 | 说明 |
+|--------|------|------|--------|------|
+| id | BIGINT | PK, AUTO_INCREMENT | - | 主键 |
+| name | VARCHAR(50) | NOT NULL, UNIQUE | - | 提供商名称 (openai/anthropic) |
+| provider_type | VARCHAR(20) | NOT NULL | - | 提供商类型 (openai/anthropic) |
+| api_key_encrypted | TEXT | NOT NULL | - | AES-256-GCM加密的API密钥 |
+| base_url | VARCHAR(255) | NOT NULL | - | API基础URL |
+| enabled | BOOLEAN | NOT NULL | TRUE | 是否启用 |
+| created_at | TIMESTAMP | NOT NULL | NOW | 创建时间 |
+| updated_at | TIMESTAMP | NOT NULL | NOW | 更新时间 |
+
+**索引**:
+```sql
+CREATE UNIQUE INDEX idx_providers_name ON providers(name);
+CREATE INDEX idx_providers_enabled ON providers(enabled);
+CREATE INDEX idx_providers_type ON providers(provider_type);
+```
+
+##### 2. channels - 渠道配置表
+
+**职责**: 配置具体的LLM渠道（模型、权重、速率限制等）
+
+| 字段名 | 类型 | 约束 | 默认值 | 说明 |
+|--------|------|------|--------|------|
+| id | BIGINT | PK, AUTO_INCREMENT | - | 主键 |
+| name | VARCHAR(100) | NOT NULL | - | 渠道名称 |
+| provider_id | BIGINT | FK, NOT NULL | - | 关联providers.id |
+| model_alias | VARCHAR(100) | NOT NULL | - | 模型别名 (用户请求的模型名) |
+| model_name | VARCHAR(100) | NOT NULL | - | 实际模型名 (gpt-4/claude-3-5-sonnet) |
+| weight | INT | NOT NULL, CHECK(weight > 0) | 10 | 加权轮询权重 |
+| timeout_ms | INT | NOT NULL | 30000 | 请求超时时间（毫秒） |
+| max_retries | INT | NOT NULL | 3 | 最大重试次数 |
+| enabled | BOOLEAN | NOT NULL | TRUE | 是否启用 |
+| created_at | TIMESTAMP | NOT NULL | NOW | 创建时间 |
+| updated_at | TIMESTAMP | NOT NULL | NOW | 更新时间 |
+
+##### 3. api_keys - API密钥表
+
+**职责**: 存储客户端的API网关密钥
+
+| 字段名 | 类型 | 约束 | 默认值 | 说明 |
+|--------|------|------|--------|------|
+| id | BIGINT | PK, AUTO_INCREMENT | - | 主键 |
+| key_hash | VARCHAR(64) | NOT NULL, UNIQUE | - | SHA256哈希的密钥 |
+| name | VARCHAR(100) | NOT NULL | - | 密钥名称（便于识别） |
+| enabled | BOOLEAN | NOT NULL | TRUE | 是否启用 |
+| rate_limit_rpm | INT | NOT NULL | 1000 | 每分钟请求限制 |
+| rate_limit_rpd | INT | NOT NULL | 10000 | 每天请求限制 |
+| created_at | TIMESTAMP | NOT NULL | NOW | 创建时间 |
+| updated_at | TIMESTAMP | NOT NULL | NOW | 更新时间 |
+
+**密钥格式**:
+```
+格式: lgw_ + 24位URL-safe Base64随机字符
+示例: lgw_Kx7fN2mP9qR4tW8vY3hB6jZxC
+```
+
+##### 4. request_logs - 请求日志表
+
+**职责**: 记录所有API请求日志（用于监控、审计、计费）
+
+| 字段名 | 类型 | 约束 | 默认值 | 说明 |
+|--------|------|------|--------|------|
+| id | BIGINT | PK, AUTO_INCREMENT | - | 主键 |
+| api_key_id | BIGINT | FK, NOT NULL | - | 关联api_keys.id |
+| channel_id | BIGINT | FK, NULL | - | 关联channels.id（失败时为NULL） |
+| request_hash | VARCHAR(64) | NOT NULL, INDEX | - | 请求内容的SHA256哈希（去重） |
+| protocol_type | VARCHAR(20) | NOT NULL | - | 协议类型 (openai/anthropic) |
+| request_body | TEXT | NOT NULL | - | 请求体JSON |
+| response_body | TEXT | NULL | - | 响应体JSON（失败时为NULL） |
+| status_code | INT | NOT NULL | - | HTTP状态码 |
+| latency_ms | BIGINT | NOT NULL | - | 端到端延迟（毫秒） |
+| token_count | INT | NULL | - | Token消耗量 |
+| error_message | TEXT | NULL | - | 错误信息（失败时） |
+| created_at | TIMESTAMP | NOT NULL, INDEX | NOW | 请求时间 |
+
+##### 5. statistics - 统计数据表
+
+**职责**: 按小时聚合统计数据（仪表盘展示）
+
+| 字段名 | 类型 | 约束 | 默认值 | 说明 |
+|--------|------|------|--------|------|
+| id | BIGINT | PK, AUTO_INCREMENT | - | 主键 |
+| channel_id | BIGINT | FK, NOT NULL | - | 关联channels.id |
+| metric_hour | TIMESTAMP | NOT NULL | - | 统计小时（整点） |
+| request_count | INT | NOT NULL | 0 | 请求总数 |
+| success_count | INT | NOT NULL | 0 | 成功数 |
+| error_count | INT | NOT NULL | 0 | 失败数 |
+| total_tokens | BIGINT | NOT NULL | 0 | Token总消耗 |
+| total_latency_ms | BIGINT | NOT NULL | 0 | 延迟总和（用于计算平均值） |
+| created_at | TIMESTAMP | NOT NULL | NOW | 创建时间 |
+
 #### Data Architecture
 
-**数据库表结构**:
-- **providers**: 提供商配置 (加密API密钥)
-- **channels**: 渠道配置 (权重、超时、速率限制)
-- **api_keys**: API密钥 (SHA256哈希)
-- **request_logs**: 请求日志 (30天轮转)
-- **statistics**: 统计数据 (按小时聚合)
+**核心数据访问模式**:
+- **配置数据**: providers, channels, api_keys - 读多写少，缓存优先
+- **日志数据**: request_logs - 写入频繁，30天自动轮转
+- **统计数据**: statistics - 定时聚合，按小时分区
 
 ---
 
@@ -498,6 +746,92 @@ ENTRYPOINT ["java", "-jar", "/app/app.jar"]
 
 ---
 
+## Concurrency Model
+
+### Current Concurrency Architecture
+
+**Spring Web MVC + ThreadPoolExecutor**:
+- 每个请求占用一个线程
+- 同步阻塞I/O模型
+- SSE流式响应：每个连接占用一个线程直到连接关闭
+
+**Limitations**:
+- 线程资源消耗大
+- 上下文切换开销
+- 内存占用高
+- 扩展性有限
+
+### Concurrency Optimization Path
+
+#### Path 1: Spring WebFlux（响应式）
+
+**优势**: 非阻塞I/O，少量线程处理大量并发  
+**劣势**: 学习曲线陡峭，调试复杂度高  
+**适用时机**: 当并发需求 > 5000时
+
+#### Path 2: 虚拟线程 (Java 21 + Spring Boot 3.2+)
+
+**优势**: 零代码改动，轻量级线程  
+**劣势**: Spring MVC支持仍在完善  
+**适用时机**: Java 21升级后，优先尝试
+
+**启用方式**:
+```yaml
+spring:
+  threads:
+    virtual:
+      enabled: true
+```
+
+### MVP Mitigation Measures
+
+#### Measure 1: 限制最大并发连接数
+
+```yaml
+llm-gateway:
+  concurrent:
+    max-connections: 1000
+    max-threads: 800
+```
+
+#### Measure 2: 超时控制
+
+```yaml
+server:
+  tomcat:
+    connection-timeout: 60000
+    keep-alive-timeout: 60000
+```
+
+#### Measure 3: 连接池优化
+
+**WebClient连接池配置**:
+```java
+ConnectionProvider provider = ConnectionProvider.builder("llm-provider")
+    .maxConnections(50)
+    .pendingAcquireTimeout(Duration.ofSeconds(10))
+    .maxIdleTime(Duration.ofSeconds(20))
+    .build();
+```
+
+### Concurrency Model Evolution Roadmap
+
+```
+MVP阶段 (当前)
+  ↓ Spring Web MVC + ThreadPoolExecutor
+  - 适用: < 1000并发
+
+v1.1 (优化阶段) - 优先级: 高
+  ↓ 虚拟线程 (Java 21 + Spring Boot 3.2+)
+  - 适用: 1000-10000并发
+
+v2.0 (扩展阶段) - 优先级: 中
+  ↓ Spring WebFlux (响应式)
+  - 适用: > 10000并发
+```
+
+---
+
 ## Performance & Scalability
 
 ### Performance Requirements
@@ -506,6 +840,53 @@ ENTRYPOINT ["java", "-jar", "/app/app.jar"]
 - **吞吐量**: 1000+ RPM (单实例4核8G)
 - **并发连接**: 1000+ 长连接 (SSE流式响应)
 - **内存占用**: < 500MB (峰值)
+
+### Performance Verification Plan
+
+#### Test Scenario 1: 基准性能测试（单请求）
+
+**目的**: 验证网关基本处理延迟
+
+**验收标准**:
+- P50延迟 < 5ms
+- P95延迟 < 8ms
+- P99延迟 < 10ms
+
+#### Test Scenario 2: 吞吐量测试（批量请求）
+
+**目的**: 验证系统吞吐量能力
+
+**验收标准**:
+- RPM ≥ 1000
+- 错误率 < 0.1%
+- 内存占用稳定在 < 500MB
+
+#### Test Scenario 3: 流式响应测试（SSE）
+
+**目的**: 验证长连接并发能力
+
+**验收标准**:
+- 1000个连接同时稳定运行
+- 内存占用 < 500MB
+- 连接断开率 < 1%
+
+#### Test Scenario 4: 数据库写入性能测试
+
+**目的**: 验证SQLite WAL模式下的写入性能
+
+**验收标准**:
+- 单条写入延迟 < 1ms (P95)
+- 批量写入（100条）延迟 < 50ms (P95)
+- 无锁等待超时
+
+#### Test Scenario 5: 故障转移测试
+
+**目的**: 验证健康检查和故障转移机制
+
+**验收标准**:
+- 故障检测时间 < 90秒（3次健康检查间隔）
+- 故障切换时间 < 5秒
+- 无请求失败（流量自动路由）
 
 ### Scaling Strategy
 - **MVP阶段**: 垂直扩展 (增加单实例资源)
@@ -701,6 +1082,8 @@ ENTRYPOINT ["java", "-jar", "/app/app.jar"]
 - [Anthropic API Documentation](https://docs.anthropic.com/claude/reference)
 - [Spring Boot Documentation](https://spring.io/projects/spring-boot)
 - [SQLite WAL Mode](https://www.sqlite.org/wal.html)
+- [OpenAI Java SDK - GitHub](https://github.com/openai/openai-java)
+- [Anthropic Java SDK - GitHub](https://github.com/anthropics/anthropic-sdk-java)
 
 ---
 
