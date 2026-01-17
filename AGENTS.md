@@ -1,0 +1,76 @@
+# AGENTS 贡献者指南
+
+## 项目结构和模块组织
+
+```
+src/
+├── main/
+│   ├── java/org/ai/llmGateway/  # 主源代码
+│   └── resources/               # 配置文件 (application.yaml)
+├── test/                        # 测试代码
+.docs/                           # 项目文档
+```
+
+主要技术栈：Spring Boot 3.5.8 + Java 21，集成Anthropic和OpenAI API，使用JPA + SQLite持久化。
+
+## 构建、测试和开发命令
+
+```bash
+# 编译项目
+mvn compile
+
+# 运行测试
+mvn test
+
+# 打包应用
+mvn package
+
+# 启动应用
+mvn spring-boot:run
+
+# 运行打包后的JAR
+java -jar target/llmGateway-0.0.1-SNAPSHOT.jar
+
+# 构建Docker镜像（如果包含frontend）
+docker build -t llm-gateway:latest .
+```
+
+## 代码风格和命名约定
+
+- **Java版本**: 21
+- **包命名**: `org.ai.llmGateway.*`
+- **注解处理**: 使用Lombok简化代码
+- **测试框架**: JUnit 5 + TestContainers（集成测试）+ H2（内存数据库）
+- **缩进**: 4空格，遵循IntelliJ IDEA默认格式
+- **测试类命名**: `*Test.java`，位于 `src/test/java` 目录
+- **测试覆盖率**: 确保新增功能包含相应的单元测试和集成测试
+
+## VCS建议：提交和拉取请求
+
+**提交消息约定**（基于项目历史）：
+- 使用中文描述，简洁明了
+- 格式：`<操作> <模块/功能>`
+- 示例：`完善文档`、`添加用户认证功能`、`修复API调用异常`
+
+**Pull Request要求**：
+- PR标题与提交消息风格一致
+- 描述中说明变更目的、影响范围和测试情况
+- 确保所有测试通过，代码无编译警告
+- 必要时在 `.discuss/` 目录下提供讨论文档
+
+## 安全实践
+
+- **API密钥加密**: 提供商API密钥使用AES-256-GCM加密存储
+- **密钥哈希**: 网关API密钥使用SHA256哈希存储
+- **输入验证**: 所有API请求参数必须通过Spring Validation校验
+- **SQL注入防护**: 使用JPA参数化查询，禁止拼接SQL
+- **HTTPS**: 生产环境强制使用HTTPS传输
+
+## 附加说明
+
+- 使用AOP实现横切关注点（请求日志、认证）
+- 开发时使用Spring Boot DevTools实现热重载
+- 数据库使用SQLite（生产）和H2（测试）
+- 所有外部依赖版本在 `pom.xml` 中统一管理
+- 流式响应采用SSE（Server-Sent Events）协议
+- 健康检查间隔30秒，连续3次失败标记为unhealthy
