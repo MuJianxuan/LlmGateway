@@ -7,6 +7,12 @@ export const getChannels = async (): Promise<Channel[]> => {
   return response.data
 }
 
+// 获取单个渠道
+export const getChannel = async (id: number): Promise<Channel> => {
+  const response = await api.get(`/admin/api/channels/${id}`)
+  return response.data
+}
+
 // 创建渠道
 export const createChannel = async (data: CreateChannelDto): Promise<Channel> => {
   const response = await api.post('/admin/api/channels', data)

@@ -7,6 +7,12 @@ export const getApiKeys = async (): Promise<ApiKey[]> => {
   return response.data
 }
 
+// 获取单个API密钥(含统计数据)
+export const getApiKey = async (id: number): Promise<ApiKey> => {
+  const response = await api.get(`/admin/api/keys/${id}`)
+  return response.data
+}
+
 // 创建API密钥
 export const createApiKey = async (data: CreateApiKeyDto): Promise<ApiKey> => {
   const response = await api.post('/admin/api/keys', data)

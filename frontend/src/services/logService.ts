@@ -7,11 +7,8 @@ export const getLogs = async (filters: LogFilters): Promise<RequestLog[]> => {
   return response.data
 }
 
-// 导出日志为CSV
-export const exportLogs = async (filters: LogFilters): Promise<Blob> => {
-  const response = await api.get('/admin/api/logs/export', {
-    params: filters,
-    responseType: 'blob',
-  })
+// 获取日志详情
+export const getLogDetail = async (id: number): Promise<RequestLog> => {
+  const response = await api.get(`/admin/api/logs/${id}`)
   return response.data
 }

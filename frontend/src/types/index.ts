@@ -22,8 +22,7 @@ export interface Channel {
   timeout: number
   rateLimitRpm: number
   enabled: boolean
-  healthy: boolean
-  lastCheckTime?: string
+  healthStatus?: 'healthy' | 'unhealthy' | 'unknown'
   createdAt: string
   updatedAt: string
 }
@@ -60,11 +59,17 @@ export interface RequestLog {
 // 统计数据类型
 export interface Statistics {
   totalRequests: number
+  yesterdayRequests: number
+  requestChangePercent: number
   successRate: number
+  yesterdaySuccessRate: number
+  successRateChangePercent: number
   p99Latency: number
+  yesterdayP99Latency: number
+  latencyChangePercent: number
   estimatedCost: number
-  requestsChange: number // 环比变化百分比
-  costChange: number
+  yesterdayCost: number
+  costChangePercent: number
 }
 
 // 创建提供商DTO
