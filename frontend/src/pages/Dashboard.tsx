@@ -112,47 +112,6 @@ const Dashboard: React.FC = () => {
           })}
         </div>
 
-        {/* 快速操作 */}
-        <Card>
-          <CardHeader>
-            <CardTitle>快速操作</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="rounded-lg border border-slate-200 bg-white/50 p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="font-medium text-slate-900">创建新渠道</h3>
-                  <p className="mt-1 text-sm text-slate-600">
-                    添加新的模型渠道并配置权重
-                  </p>
-                </div>
-                <a
-                  href="/channels"
-                  className="rounded-md bg-primary-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-700"
-                >
-                  创建
-                </a>
-              </div>
-            </div>
-            <div className="rounded-lg border border-slate-200 bg-white/50 p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="font-medium text-slate-900">生成API密钥</h3>
-                  <p className="mt-1 text-sm text-slate-600">
-                    为您的应用创建访问密钥
-                  </p>
-                </div>
-                <a
-                  href="/keys"
-                  className="rounded-md bg-secondary-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-secondary-600"
-                >
-                  生成
-                </a>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
         {/* 系统提示 */}
         <Card>
           <CardHeader>
@@ -180,6 +139,11 @@ const Dashboard: React.FC = () => {
                 <span>渠道健康检查和自动故障转移</span>
               </li>
             </ul>
+            <div className="mt-6 rounded-lg bg-blue-50 p-4">
+              <p className="text-sm font-medium text-blue-900">
+                📚 接入文档：请查看 <code className="mx-1 rounded bg-blue-100 px-1.5 py-0.5">.docs/INTEGRATION_GUIDE.md</code> 了解如何接入 OpenAI 和 Anthropic 接口
+              </p>
+            </div>
           </CardContent>
         </Card>
       </div>
