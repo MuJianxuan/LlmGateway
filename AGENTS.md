@@ -16,23 +16,17 @@ src/
 ## 构建、测试和开发命令
 
 ```bash
-# 编译项目
-mvn compile
+# 后端命令
+mvn compile              # 编译项目
+mvn test                 # 运行测试
+mvn package              # 打包应用
+mvn spring-boot:run      # 启动应用
+java -jar target/llmGateway-0.0.1-SNAPSHOT.jar  # 运行打包后的JAR
 
-# 运行测试
-mvn test
-
-# 打包应用
-mvn package
-
-# 启动应用
-mvn spring-boot:run
-
-# 运行打包后的JAR
-java -jar target/llmGateway-0.0.1-SNAPSHOT.jar
-
-# 构建Docker镜像（如果包含frontend）
-docker build -t llm-gateway:latest .
+# 前端命令（在 frontend/ 目录下执行）
+npm run dev              # 开发模式启动（Vite）
+npm run build            # 构建生产版本
+npm run lint             # 执行 ESLint 检查
 ```
 
 ## 代码风格和命名约定
@@ -44,19 +38,6 @@ docker build -t llm-gateway:latest .
 - **缩进**: 4空格，遵循IntelliJ IDEA默认格式
 - **测试类命名**: `*Test.java`，位于 `src/test/java` 目录
 - **测试覆盖率**: 确保新增功能包含相应的单元测试和集成测试
-
-## VCS建议：提交和拉取请求
-
-**提交消息约定**（基于项目历史）：
-- 使用中文描述，简洁明了
-- 格式：`<操作> <模块/功能>`
-- 示例：`完善文档`、`添加用户认证功能`、`修复API调用异常`
-
-**Pull Request要求**：
-- PR标题与提交消息风格一致
-- 描述中说明变更目的、影响范围和测试情况
-- 确保所有测试通过，代码无编译警告
-- 必要时在 `.discuss/` 目录下提供讨论文档
 
 ## 安全实践
 
