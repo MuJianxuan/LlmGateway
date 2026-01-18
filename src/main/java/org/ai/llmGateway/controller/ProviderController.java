@@ -1,0 +1,69 @@
+package org.ai.llmGateway.controller;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.ai.llmGateway.dto.*;
+import org.ai.llmGateway.service.ProviderService;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import jakarta.validation.Valid;
+import java.util.List;
+
+/**
+ * 提供商管理控制器
+ */
+@Slf4j
+@RestController
+@RequestMapping("/admin/api/providers")
+@RequiredArgsConstructor
+public class ProviderController {
+
+    private final ProviderService providerService;
+
+    @GetMapping
+    public ResponseEntity<List<ProviderResponse>> getAllProviders() {
+        log.info("Getting all providers");
+        List<ProviderResponse> providers = providerService.getAllProviders();
+        return ResponseEntity.ok(providers);
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<ProviderResponse> getProvider(@PathVariable Long id) {
+        log.info("Getting provider: id={}", id);
+        ProviderResponse provider = providerService.getProviderById(id);
+        return ResponseEntity.ok(provider);
+    }
+
+    @PostMapping
+    public ResponseEntity<ProviderResponse> createProvider(@Valid @RequestBody CreateProviderRequest request) {
+        log.info("Creating provider: {}", request.getName());
+        ProviderResponse provider = providerService.createProvider(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(provider);
+    }
+
+    @PostMapping("/{id}/test")
+    public ResponseEntity<TestConnectionResponse> testConnection(@PathVariable Long id) {
+        log.info("Testing connection for provider: id={}", id);
+        TestConnectionResponse result = providerService.testConnection(id);
+        return ResponseEntity.ok(result);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteProvider(@PathVariable Long id) {
+        log.info("Deleting provider: id={}", id);
+        providerService.deleteProvider(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/{id}/toggle")
+    public ResponseEntity<ProviderResponse> toggleProvider(
+            @PathVariable Long id,
+            @RequestParam Boolean enabled) {
+        log.info("Toggling provider status: id={}, enabled={}", id, enabled);
+        // 实现提供商标记为enabled或disabled
+        // 需要在ProviderService中添加相应方法
+        return ResponseEntity.ok().build();
+    }
+}
