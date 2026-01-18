@@ -6,6 +6,7 @@ import Dashboard from './pages/Dashboard'
 import Channels from './pages/Channels'
 import Keys from './pages/Keys'
 import Logs from './pages/Logs'
+import Providers from './pages/Providers'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -25,6 +26,7 @@ function App() {
           <Route path="/channels" element={<Layout><Channels /></Layout>} />
           <Route path="/keys" element={<Layout><Keys /></Layout>} />
           <Route path="/logs" element={<Layout><Logs /></Layout>} />
+          <Route path="/providers" element={<Layout><Providers /></Layout>} />
         </Routes>
       </BrowserRouter>
     </QueryClientProvider>

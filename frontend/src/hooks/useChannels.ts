@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { getChannels, createChannel, updateChannel, deleteChannel, toggleChannel } from '../services/channelService'
+import { getProviders } from '../services/providerService'
 import type { CreateChannelDto } from '../types'
 
 // 查询键
@@ -11,6 +12,14 @@ export const useChannels = () => {
     queryKey: CHANNELS_QUERY_KEY,
     queryFn: getChannels,
     refetchInterval: 30000, // 每30秒自动刷新
+  })
+}
+
+// 获取所有提供商（用于渠道管理页面）
+export const useProviders = () => {
+  return useQuery({
+    queryKey: ['providers'],
+    queryFn: getProviders,
   })
 }
 

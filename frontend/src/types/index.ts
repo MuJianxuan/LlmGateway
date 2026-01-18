@@ -87,7 +87,8 @@ export interface CreateChannelDto {
   modelAlias: string
   modelName: string
   weight?: number
-  timeout?: number
+  timeoutMs?: number
+  maxRetries?: number
   rateLimitRpm?: number
 }
 
