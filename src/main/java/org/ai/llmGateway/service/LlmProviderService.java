@@ -7,6 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.ai.llmGateway.entity.Channel;
 import org.ai.llmGateway.entity.Provider;
 import org.ai.llmGateway.util.CryptoUtil;
+import org.ai.llmGateway.dto.ProviderModel;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
@@ -134,9 +135,126 @@ public class LlmProviderService {
             return new LlmResponse(true, responseBody, response.getStatusCode().value(), tokenCount);
 
         } catch (Exception e) {
-            log.error("Anthropic API call failed", e);
-            return new LlmResponse(false, e.getMessage(), 500, null);
+        return new LlmResponse(false, e.getMessage(), 500, null);
         }
+    }
+
+    /**
+     * 从提供商获取可用模型列表
+     */
+    public java.util.List<ProviderModel> fetchModels(Provider provider) {
+        String apiKey = CryptoUtil.decrypt(provider.getApiKeyEncrypted());
+        
+        if ("openai".equalsIgnoreCase(provider.getProviderType())) {
+            return fetchOpenAIModels(apiKey, provider.getBaseUrl());
+        } else if ("anthropic".equalsIgnoreCase(provider.getProviderType())) {
+            return fetchAnthropicModels(apiKey, provider.getBaseUrl());
+        } else {
+            throw new IllegalArgumentException("Unsupported provider type: " + provider.getProviderType());
+        }
+    }
+
+    /**
+     * 从 OpenAI API 获取模型列表
+     */
+    private java.util.List<ProviderModel> fetchOpenAIModels(String apiKey, String baseUrl) {
+        try {
+            // 构建请求头
+            HttpHeaders headers = new HttpHeaders();
+            headers.setBearerAuth(apiKey);
+
+            // 发送请求
+            HttpEntity<Void> entity = new HttpEntity<>(headers);
+            String url = baseUrl + "/v1/models";
+
+            log.info("Fetching OpenAI models from: {}", url);
+            
+            ResponseEntity<String> response = restTemplate.exchange(
+                url,
+                HttpMethod.GET,
+                entity,
+                String.class
+            );
+
+            java.util.List<ProviderModel> models = new java.util.ArrayList<>();
+            String responseBody = response.getBody();
+            if (responseBody != null) {
+                JsonNode json = objectMapper.readTree(responseBody);
+                if (json.has("data")) {
+                    JsonNode data = json.get("data");
+                    for (JsonNode modelNode : data) {
+                        String modelId = modelNode.get("id").asText();
+                        models.add(ProviderModel.builder()
+                            .id(modelId)
+                            .displayName(formatOpenAIModelName(modelId))
+                            .contextLength(getOpenAIContextLength(modelId))
+                            .description("OpenAI Model: " + modelId)
+                            .build());
+                    }
+                }
+            }
+
+            log.info("Fetched {} OpenAI models", models.size());
+            return models;
+
+        } catch (Exception e) {
+            log.error("Failed to fetch OpenAI models", e);
+            throw new RuntimeException("Failed to fetch models from OpenAI: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 从 Anthropic 获取模型列表（硬编码）
+     * 注意：Anthropic 不提供模型列表API
+     */
+    private java.util.List<ProviderModel> fetchAnthropicModels(String apiKey, String baseUrl) {
+        // Anthropic 模型列表（硬编码，定期更新）
+        return java.util.List.of(
+            ProviderModel.builder()
+                .id("claude-3-5-sonnet-20241022")
+                .displayName("Claude 3.5 Sonnet")
+                .contextLength(200000)
+                .description("Most capable model for complex tasks")
+                .build(),
+            ProviderModel.builder()
+                .id("claude-3-5-haiku-20241022")
+                .displayName("Claude 3.5 Haiku")
+                .contextLength(200000)
+                .description("Fastest model for simple tasks")
+                .build(),
+            ProviderModel.builder()
+                .id("claude-3-opus-20240229")
+                .displayName("Claude 3 Opus")
+                .contextLength(200000)
+                .description("Previous generation flagship model")
+                .build()
+        );
+    }
+
+    /**
+     * 格式化 OpenAI 模型名称
+     */
+    private String formatOpenAIModelName(String modelId) {
+        return switch (modelId) {
+            case "gpt-4o" -> "GPT-4o";
+            case "gpt-4o-mini" -> "GPT-4o Mini";
+            case "gpt-4-turbo" -> "GPT-4 Turbo";
+            case "gpt-4" -> "GPT-4";
+            case "gpt-3.5-turbo" -> "GPT-3.5 Turbo";
+            default -> modelId;
+        };
+    }
+
+    /**
+     * 获取 OpenAI 模型上下文长度
+     */
+    private Integer getOpenAIContextLength(String modelId) {
+        return switch (modelId) {
+            case "gpt-4o", "gpt-4o-mini", "gpt-4-turbo" -> 128000;
+            case "gpt-4" -> 8192;
+            case "gpt-3.5-turbo" -> 16385;
+            default -> 4096;
+        };
     }
 
     /**

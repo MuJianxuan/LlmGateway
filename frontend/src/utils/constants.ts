@@ -14,6 +14,9 @@ export const API_ENDPOINTS = {
   keys: '/admin/api/keys',
   statistics: '/admin/api/statistics/summary',
   logs: '/admin/api/logs',
+
+  // 模型管理API
+  modelsManagement: '/admin/api/models',
 } as const
 
 // 状态码枚举

@@ -4,8 +4,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
 import { useProviders, useCreateProvider, useDeleteProvider, useToggleProvider, useTestProvider } from '../hooks/useProviders'
+import { useSyncModels } from '../hooks/useModels'
 import type { Provider, CreateProviderDto } from '../types'
-import { Plus, Trash2, Power, CheckCircle, XCircle, Loader2, Globe, TestTube } from 'lucide-react'
+import { Plus, Trash2, Power, CheckCircle, XCircle, Loader2, Globe, TestTube, RefreshCw } from 'lucide-react'
 
 const Providers: React.FC = () => {
   const { data: providers, isLoading } = useProviders()
@@ -13,6 +14,7 @@ const Providers: React.FC = () => {
   const deleteProviderMutation = useDeleteProvider()
   const toggleProviderMutation = useToggleProvider()
   const testProviderMutation = useTestProvider()
+  const syncModelsMutation = useSyncModels()
 
   const [showForm, setShowForm] = useState(false)
   const [testingProvider, setTestingProvider] = useState<number | null>(null)
@@ -237,6 +239,21 @@ const Providers: React.FC = () => {
                         ) : (
                           <TestTube className="h-4 w-4" />
                         )}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => syncModelsMutation.mutate(provider.id)}
+                        disabled={syncModelsMutation.isPending}
+                        className="cursor-pointer"
+                        title="同步模型"
+                      >
+                        {syncModelsMutation.isPending ? (
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        ) : (
+                          <RefreshCw className="mr-2 h-4 w-4" />
+                        )}
+                        同步模型
                       </Button>
                       <Button
                         variant="outline"

@@ -4,12 +4,15 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
 import { useChannels, useCreateChannel, useDeleteChannel, useToggleChannel, useProviders } from '../hooks/useChannels'
+import { useModels } from '../hooks/useModels'
 import type { Channel, CreateChannelDto } from '../types'
 import { Plus, Pencil, Trash2, Power, CheckCircle, XCircle, Loader2 } from 'lucide-react'
 
 const Channels: React.FC = () => {
   const { data: channels, isLoading } = useChannels()
   const { data: providers } = useProviders()
+  const [selectedProvider, setSelectedProvider] = useState<number>()
+  const { data: models, isLoading: modelsLoading } = useModels(selectedProvider)
   const deleteChannelMutation = useDeleteChannel()
   const toggleChannelMutation = useToggleChannel()
   const createChannelMutation = useCreateChannel()
@@ -218,7 +221,11 @@ const Channels: React.FC = () => {
                     </label>
                     <select
                       value={formData.providerId}
-                      onChange={(e) => setFormData({ ...formData, providerId: Number(e.target.value) })}
+                      onChange={(e) => {
+                        const providerId = Number(e.target.value)
+                        setFormData({ ...formData, providerId })
+                        setSelectedProvider(providerId)
+                      }}
                       className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                       required
                     >
@@ -250,15 +257,33 @@ const Channels: React.FC = () => {
                     <label className="block text-sm font-medium text-slate-700 mb-1">
                       实际模型名称 <span className="text-red-500">*</span>
                     </label>
-                    <Input
-                      type="text"
-                      value={formData.modelName}
-                      onChange={(e) => setFormData({ ...formData, modelName: e.target.value })}
-                      placeholder="例如: gpt-4-turbo-preview"
-                      required
-                      className="cursor-text"
-                    />
-                    <p className="mt-1 text-xs text-slate-500">API请求时使用的实际模型名</p>
+                    {modelsLoading ? (
+                      <div className="flex items-center text-sm text-slate-600 py-2">
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        加载模型列表...
+                      </div>
+                    ) : (
+                      <select
+                        value={formData.modelName}
+                        onChange={(e) => setFormData({ ...formData, modelName: e.target.value })}
+                        disabled={!selectedProvider || !models || models.length === 0}
+                        className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 disabled:bg-slate-100 disabled:cursor-not-allowed"
+                        required
+                      >
+                        <option value="">请选择模型</option>
+                        {models?.map((model) => (
+                          <option key={model.id} value={model.modelId}>
+                            {model.displayName} ({model.modelId})
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    {!selectedProvider && (
+                      <p className="mt-1 text-xs text-slate-500">请先选择提供商</p>
+                    )}
+                    {selectedProvider && models && models.length === 0 && (
+                      <p className="mt-1 text-xs text-orange-500">该提供商暂无可用模型，请先在模型管理页面同步</p>
+                    )}
                   </div>
 
                   <div>

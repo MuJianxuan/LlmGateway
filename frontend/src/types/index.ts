@@ -109,3 +109,46 @@ export interface LogFilters {
   page?: number
   size?: number
 }
+
+// 模型类型
+export interface Model {
+  id: number
+  providerId: number
+  providerName: string
+  modelId: string
+  displayName: string
+  contextLength?: number
+  description?: string
+  enabled: boolean
+  lastSyncedAt: string
+  createdAt: string
+}
+
+// 按提供商分组的模型列表
+export interface ModelsByProvider {
+  providerId: number
+  providerName: string
+  models: Model[]
+}
+
+// 同步响应
+export interface SyncModelsResponse {
+  providerId: number
+  providerName: string
+  totalModels: number
+  syncedModels: number
+  failedModels: number
+  syncedAt: string
+  errorMessage?: string
+  success: boolean
+}
+
+// 批量同步响应
+export interface BatchSyncResponse {
+  totalProviders: number
+  successProviders: number
+  failedProviders: number
+  totalModels: number
+  completedAt: string
+  results: SyncModelsResponse[]
+}

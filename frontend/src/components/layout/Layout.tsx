@@ -6,7 +6,8 @@ import {
   Key, 
   ScrollText,
   Building2,
-  Menu
+  Menu,
+  Cpu
 } from 'lucide-react'
 import { Button } from '../ui/Button'
 import { cn } from '../../utils/cn'
@@ -17,10 +18,11 @@ interface LayoutProps {
 
 const navigation = [
   { name: 'Dashboard', href: '/', icon: LayoutDashboard },
+  { name: 'Providers', href: '/providers', icon: Building2 },
+  { name: 'Models', href: '/models', icon: Cpu },
   { name: 'Channels', href: '/channels', icon: Settings },
   { name: 'API Keys', href: '/keys', icon: Key },
   { name: 'Logs', href: '/logs', icon: ScrollText },
-  { name: 'Providers', href: '/providers', icon: Building2 },
 ]
 
 const Layout: React.FC<LayoutProps> = ({ children }) => {
