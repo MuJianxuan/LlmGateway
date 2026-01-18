@@ -20,6 +20,7 @@ public class SyncModelsResponse {
     private Integer totalModels;
     private Integer syncedModels;
     private Integer failedModels;
+    private Integer deletedModels;
     private LocalDateTime syncedAt;
     private String errorMessage;
     private Boolean success;

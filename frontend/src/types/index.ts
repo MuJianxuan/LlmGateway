@@ -138,6 +138,7 @@ export interface SyncModelsResponse {
   totalModels: number
   syncedModels: number
   failedModels: number
+  deletedModels?: number
   syncedAt: string
   errorMessage?: string
   success: boolean

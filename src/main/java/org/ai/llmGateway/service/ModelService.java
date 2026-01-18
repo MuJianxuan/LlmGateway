@@ -13,7 +13,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -29,53 +33,111 @@ public class ModelService {
     private final LlmProviderService llmProviderService;
 
     /**
-     * 从提供商API同步模型列表
+     * 从提供商API同步模型列表（增量同步）
+     * - 保留现有模型的enabled状态
+     * - 更新模型元数据
+     * - 删除提供商已删除的模型
+     * - 新增模型默认enabled=true
      */
     @Transactional
     public SyncModelsResponse syncModelsFromProvider(Long providerId) {
         Provider provider = providerRepository.findById(providerId)
             .orElseThrow(() -> new ProviderNotFoundException("Provider not found with id: " + providerId));
 
-        log.info("Starting model sync for provider: {}", provider.getName());
+        log.info("Starting incremental model sync for provider: {}", provider.getName());
 
         try {
-            // 调用提供商API获取模型列表
+            // 1. 调用提供商API获取模型列表
             List<ProviderModel> providerModels = llmProviderService.fetchModels(provider);
+            Set<String> newModelIds = providerModels.stream()
+                .map(ProviderModel::getId)
+                .collect(Collectors.toSet());
 
-            // 删除旧模型
-            modelRepository.deleteByProviderId(providerId);
+            // 2. 查询现有模型
+            List<Model> existingModels = modelRepository.findByProviderId(providerId);
+            Map<String, Model> existingModelMap = existingModels.stream()
+                .collect(Collectors.toMap(Model::getModelId, Function.identity()));
 
-            // 插入新模型
-            List<Model> models = providerModels.stream()
-                .map(pm -> {
-                    Model model = new Model();
-                    model.setProviderId(providerId);
-                    model.setProviderName(provider.getName());
-                    model.setModelId(pm.getId());
-                    model.setDisplayName(pm.getDisplayName());
-                    model.setContextLength(pm.getContextLength());
-                    model.setDescription(pm.getDescription());
-                    model.setEnabled(true);
-                    model.setLastSyncedAt(LocalDateTime.now());
-                    return model;
-                })
+            // 3. 准备批量操作列表
+            List<Model> modelsToUpdate = new ArrayList<>();
+            List<Model> modelsToInsert = new ArrayList<>();
+            List<Model> modelsToDelete = new ArrayList<>();
+
+            // 4. 对比处理：更新或插入
+            for (ProviderModel pm : providerModels) {
+                Model existing = existingModelMap.get(pm.getId());
+
+                if (existing != null) {
+                    // 模型已存在，更新元数据，保留enabled状态
+                    existing.setDisplayName(pm.getDisplayName());
+                    existing.setContextLength(pm.getContextLength());
+                    existing.setDescription(pm.getDescription());
+                    existing.setLastSyncedAt(LocalDateTime.now());
+                    modelsToUpdate.add(existing);
+                    log.debug("Updating existing model: {} (enabled={})", pm.getId(), existing.getEnabled());
+                } else {
+                    // 新模型，插入并启用
+                    Model newModel = Model.builder()
+                        .providerId(providerId)
+                        .providerName(provider.getName())
+                        .modelId(pm.getId())
+                        .displayName(pm.getDisplayName())
+                        .contextLength(pm.getContextLength())
+                        .description(pm.getDescription())
+                        .enabled(true)
+                        .lastSyncedAt(LocalDateTime.now())
+                        .build();
+                    modelsToInsert.add(newModel);
+                    log.debug("Inserting new model: {}", pm.getId());
+                }
+            }
+
+            // 5. 找出需要删除的模型（提供商已删除的模型）
+            modelsToDelete = existingModels.stream()
+                .filter(m -> !newModelIds.contains(m.getModelId()))
                 .collect(Collectors.toList());
 
-            modelRepository.saveAll(models);
+            if (!modelsToDelete.isEmpty()) {
+                log.info("Found {} models to delete for provider: {}", 
+                        modelsToDelete.size(), provider.getName());
+            }
 
-            log.info("Successfully synced {} models for provider: {}", 
-                    models.size(), provider.getName());
+            // 6. 执行批量操作
+            if (!modelsToUpdate.isEmpty()) {
+                modelRepository.saveAll(modelsToUpdate);
+                log.info("Updated {} models for provider: {}", 
+                        modelsToUpdate.size(), provider.getName());
+            }
+
+            if (!modelsToInsert.isEmpty()) {
+                modelRepository.saveAll(modelsToInsert);
+                log.info("Inserted {} new models for provider: {}", 
+                        modelsToInsert.size(), provider.getName());
+            }
+
+            if (!modelsToDelete.isEmpty()) {
+                modelRepository.deleteAll(modelsToDelete);
+                log.info("Deleted {} models for provider: {}", 
+                        modelsToDelete.size(), provider.getName());
+            }
+
+            int totalProcessed = modelsToUpdate.size() + modelsToInsert.size();
+
+            log.info("Successfully synced models for provider: {} - total: {}, updated: {}, inserted: {}, deleted: {}",
+                    provider.getName(), providerModels.size(), modelsToUpdate.size(), 
+                    modelsToInsert.size(), modelsToDelete.size());
 
             return SyncModelsResponse.builder()
                 .providerId(providerId)
                 .providerName(provider.getName())
-                .totalModels(models.size())
-                .syncedModels(models.size())
+                .totalModels(providerModels.size())
+                .syncedModels(totalProcessed)
                 .failedModels(0)
+                .deletedModels(modelsToDelete.size())
                 .syncedAt(LocalDateTime.now())
                 .success(true)
                 .build();
-                
+
         } catch (Exception e) {
             log.error("Failed to sync models for provider: {}", provider.getName(), e);
 
@@ -85,6 +147,7 @@ public class ModelService {
                 .totalModels(0)
                 .syncedModels(0)
                 .failedModels(0)
+                .deletedModels(0)
                 .syncedAt(LocalDateTime.now())
                 .errorMessage(e.getMessage())
                 .success(false)
