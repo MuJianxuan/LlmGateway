@@ -13,14 +13,18 @@ import org.ai.llmGateway.exception.RateLimitExceededException;
 import org.ai.llmGateway.service.*;
 import org.ai.llmGateway.service.LlmProviderService.LlmResponse;
 import org.ai.llmGateway.util.CryptoUtil;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import jakarta.servlet.http.HttpServletRequest;
+import reactor.core.publisher.Flux;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.io.IOException;
 
 /**
  * 统一API控制器
@@ -42,7 +46,7 @@ public class UnifiedApiController {
      * POST /v1/chat/completions - OpenAI Chat Completions协议
      */
     @PostMapping("/v1/chat/completions")
-    public ResponseEntity<?> handleOpenAIChatCompletions(
+    public Object handleOpenAIChatCompletions(
             @RequestBody JsonNode requestBody,
             @RequestHeader("Authorization") String authHeader,
             HttpServletRequest request) {
@@ -85,19 +89,85 @@ public class UnifiedApiController {
             return ResponseEntity.status(500).body(createErrorResponse("internal_error", "Provider not found"));
         }
 
-        // 记录请求日志（异步）
+        // 检查是否为流式请求
+        boolean isStream = requestBody.has("stream") && requestBody.get("stream").asBoolean();
+
+        if (isStream) {
+            // 流式响应
+            log.info("[{}] Processing stream request", requestId);
+            return handleStreamRequest(channel, provider, requestBody, apiKey, requestId, "openai");
+        } else {
+            // 非流式响应
+            return handleNonStreamRequest(channel, provider, requestBody, apiKey, requestId, "openai", startTime);
+        }
+    }
+
+    /**
+     * 处理流式请求
+     */
+    private SseEmitter handleStreamRequest(Channel channel, Provider provider, JsonNode requestBody,
+                                           ApiKey apiKey, String requestId, String protocol) {
+        // 创建SSE发射器，设置超时时间为30分钟
+        SseEmitter emitter = new SseEmitter(30 * 60 * 1000L);
+
+        // 异步处理流式请求
+        Flux<String> stream = llmProviderService.callLlmStream(channel, provider, requestBody, protocol);
+
+        // 订阅流并写入SSE
+        stream.subscribe(
+            chunk -> {
+                try {
+                    // 分割SSE事件（每个事件以"data: "开头，以"\n\n"结尾）
+                    String[] events = chunk.split("(?=data: )");
+                    for (String event : events) {
+                        if (!event.trim().isEmpty()) {
+                            // 发送SSE事件
+                            emitter.send(SseEmitter.event().data(event.trim()).build());
+                        }
+                    }
+                } catch (IOException e) {
+                    log.error("[{}] Failed to send SSE event", requestId, e);
+                    emitter.completeWithError(e);
+                }
+            },
+            error -> {
+                log.error("[{}] Stream error", requestId, error);
+                try {
+                    emitter.send(SseEmitter.event()
+                        .data(createStreamError(protocol, error.getMessage()))
+                        .build());
+                } catch (IOException e) {
+                    log.error("[{}] Failed to send error event", requestId, e);
+                }
+                emitter.completeWithError(error);
+            },
+            () -> {
+                log.info("[{}] Stream completed", requestId);
+                emitter.complete();
+            }
+        );
+
+        return emitter;
+    }
+
+    /**
+     * 处理非流式请求
+     */
+    private ResponseEntity<?> handleNonStreamRequest(Channel channel, Provider provider, JsonNode requestBody,
+                                                     ApiKey apiKey, String requestId, String protocol, long startTime) {
+        // 记录请求日志
         RequestLog logEntry = new RequestLog();
         logEntry.setApiKeyId(apiKey.getId());
         logEntry.setChannelId(channel.getId());
         logEntry.setRequestHash(CryptoUtil.sha256Hash(requestBody.toString()));
-        logEntry.setProtocolType("openai");
+        logEntry.setProtocolType(protocol);
         logEntry.setRequestBody(requestBody.toString());
         logEntry.setStatusCode(200);
         logEntry.setLatencyMs(0L);
         logEntry.setCreatedAt(LocalDateTime.now());
 
         // 调用LLM提供商API
-        LlmResponse llmResponse = llmProviderService.callLlm(channel, provider, requestBody, "openai");
+        LlmResponse llmResponse = llmProviderService.callLlm(channel, provider, requestBody, protocol);
 
         if (!llmResponse.isSuccess()) {
             log.error("[{}] LLM call failed: {}", requestId, llmResponse.getError());
@@ -125,10 +195,54 @@ public class UnifiedApiController {
     }
 
     /**
+     * 创建流式错误响应
+     */
+    private String createStreamError(String protocol, String errorMessage) {
+        if ("openai".equalsIgnoreCase(protocol)) {
+            return "data: " + createErrorResponseJson("api_error", errorMessage) + "\n\n";
+        } else {
+            return "data: " + createAnthropicErrorResponseJson("api_error", errorMessage) + "\n\n";
+        }
+    }
+
+    /**
+     * 创建OpenAI格式错误响应JSON
+     */
+    private String createErrorResponseJson(String code, String message) {
+        try {
+            Map<String, Object> error = new HashMap<>();
+            error.put("code", code);
+            error.put("message", message);
+            
+            Map<String, Object> response = new HashMap<>();
+            response.put("error", error);
+            
+            return objectMapper.writeValueAsString(response);
+        } catch (Exception e) {
+            return "{\"error\":{\"code\":\"" + code + "\",\"message\":\"" + message + "\"}}";
+        }
+    }
+
+    /**
+     * 创建Anthropic格式错误响应JSON
+     */
+    private String createAnthropicErrorResponseJson(String type, String message) {
+        try {
+            Map<String, Object> error = new HashMap<>();
+            error.put("type", type);
+            error.put("message", message);
+            
+            return objectMapper.writeValueAsString(error);
+        } catch (Exception e) {
+            return "{\"type\":\"" + type + "\",\"message\":\"" + message + "\"}";
+        }
+    }
+
+    /**
      * POST /v1/messages - Anthropic Messages协议
      */
     @PostMapping("/v1/messages")
-    public ResponseEntity<?> handleAnthropicMessages(
+    public Object handleAnthropicMessages(
             @RequestBody JsonNode requestBody,
             @RequestHeader("Authorization") String authHeader,
             HttpServletRequest request) {
@@ -171,42 +285,16 @@ public class UnifiedApiController {
             return ResponseEntity.status(500).body(createAnthropicErrorResponse("internal_error", "Provider not found"));
         }
 
-        // 记录请求日志（异步）
-        RequestLog logEntry = new RequestLog();
-        logEntry.setApiKeyId(apiKey.getId());
-        logEntry.setChannelId(channel.getId());
-        logEntry.setRequestHash(CryptoUtil.sha256Hash(requestBody.toString()));
-        logEntry.setProtocolType("anthropic");
-        logEntry.setRequestBody(requestBody.toString());
-        logEntry.setStatusCode(200);
-        logEntry.setLatencyMs(0L);
-        logEntry.setCreatedAt(LocalDateTime.now());
+        // 检查是否为流式请求
+        boolean isStream = requestBody.has("stream") && requestBody.get("stream").asBoolean();
 
-        // 调用LLM提供商API
-        LlmResponse llmResponse = llmProviderService.callLlm(channel, provider, requestBody, "anthropic");
-
-        if (!llmResponse.isSuccess()) {
-            log.error("[{}] LLM call failed: {}", requestId, llmResponse.getError());
-            logEntry.setStatusCode(llmResponse.getStatusCode());
-            logEntry.setErrorMessage(llmResponse.getError());
-            monitorService.logRequest(logEntry);
-            return ResponseEntity.status(llmResponse.getStatusCode())
-                    .body(createAnthropicErrorResponse("api_error", llmResponse.getError()));
-        }
-
-        long endTime = System.currentTimeMillis();
-        logEntry.setLatencyMs(endTime - startTime);
-        logEntry.setTokenCount(llmResponse.getTokenCount());
-
-        // 异步记录日志
-        monitorService.logRequest(logEntry);
-
-        try {
-            Object response = objectMapper.readValue(llmResponse.getResponse(), Object.class);
-            return ResponseEntity.ok(response);
-        } catch (Exception e) {
-            log.error("[{}] Failed to parse response", requestId, e);
-            return ResponseEntity.status(500).body(createAnthropicErrorResponse("internal_error", "Failed to parse response"));
+        if (isStream) {
+            // 流式响应
+            log.info("[{}] Processing stream request", requestId);
+            return handleStreamRequest(channel, provider, requestBody, apiKey, requestId, "anthropic");
+        } else {
+            // 非流式响应
+            return handleNonStreamRequest(channel, provider, requestBody, apiKey, requestId, "anthropic", startTime);
         }
     }
 

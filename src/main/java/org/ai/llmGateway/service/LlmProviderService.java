@@ -11,6 +11,10 @@ import org.ai.llmGateway.dto.ProviderModel;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Flux;
+
+import java.time.Duration;
 
 /**
  * LLM提供商调用服务
@@ -22,10 +26,11 @@ import org.springframework.web.client.RestTemplate;
 public class LlmProviderService {
 
     private final RestTemplate restTemplate;
+    private final WebClient.Builder webClientBuilder;
     private final ObjectMapper objectMapper;
 
     /**
-     * 使用指定渠道调用LLM
+     * 使用指定渠道调用LLM（非流式）
      */
     public LlmResponse callLlm(Channel channel, Provider provider, JsonNode request, String targetProtocol) {
         try {
@@ -46,6 +51,31 @@ public class LlmProviderService {
         } catch (Exception e) {
             log.error("Failed to call LLM", e);
             return new LlmResponse(false, e.getMessage(), 500, null);
+        }
+    }
+
+    /**
+     * 使用指定渠道调用LLM（流式）
+     */
+    public Flux<String> callLlmStream(Channel channel, Provider provider, JsonNode request, String targetProtocol) {
+        try {
+            String model = request.has("model") ? request.get("model").asText() : channel.getModelName();
+
+            log.info("Calling LLM stream: providerId={}, model={}, protocol={}",
+                channel.getProviderId(), model, targetProtocol);
+
+            // 根据提供商类型调用
+            if ("openai".equalsIgnoreCase(provider.getProviderType())) {
+                return callOpenAIStream(provider, request);
+            } else if ("anthropic".equalsIgnoreCase(provider.getProviderType())) {
+                return callAnthropicStream(provider, request);
+            } else {
+                throw new IllegalArgumentException("Unsupported provider type: " + provider.getProviderType());
+            }
+
+        } catch (Exception e) {
+            log.error("Failed to call LLM stream", e);
+            return Flux.error(new RuntimeException("Failed to call LLM stream: " + e.getMessage(), e));
         }
     }
 
@@ -95,6 +125,44 @@ public class LlmProviderService {
     }
 
     /**
+     * 调用OpenAI API（流式）
+     */
+    private Flux<String> callOpenAIStream(Provider provider, JsonNode request) {
+        try {
+            String apiKey = CryptoUtil.decrypt(provider.getApiKeyEncrypted());
+            String baseUrl = provider.getBaseUrl();
+
+            log.info("Calling OpenAI API (stream): {}", baseUrl);
+
+            WebClient webClient = webClientBuilder
+                    .baseUrl(baseUrl)
+                    .defaultHeader("Authorization", "Bearer " + apiKey)
+                    .defaultHeader("Content-Type", "application/json")
+                    .build();
+
+            return webClient.post()
+                    .uri("/v1/chat/completions")
+                    .bodyValue(request)
+                    .retrieve()
+                    .bodyToFlux(String.class)
+                    .map(chunk -> {
+                        // 保留原始SSE格式
+                        if (chunk != null && !chunk.trim().isEmpty()) {
+                            return chunk;
+                        }
+                        return "";
+                    })
+                    .filter(chunk -> !chunk.isEmpty())
+                    .doOnComplete(() -> log.info("OpenAI stream completed"))
+                    .doOnError(error -> log.error("OpenAI stream error", error));
+
+        } catch (Exception e) {
+            log.error("OpenAI stream call failed", e);
+            return Flux.error(new RuntimeException("OpenAI stream call failed: " + e.getMessage(), e));
+        }
+    }
+
+    /**
      * 调用Anthropic API
      */
     private LlmResponse callAnthropic(Provider provider, JsonNode request) {
@@ -136,6 +204,45 @@ public class LlmProviderService {
 
         } catch (Exception e) {
         return new LlmResponse(false, e.getMessage(), 500, null);
+        }
+    }
+
+    /**
+     * 调用Anthropic API（流式）
+     */
+    private Flux<String> callAnthropicStream(Provider provider, JsonNode request) {
+        try {
+            String apiKey = CryptoUtil.decrypt(provider.getApiKeyEncrypted());
+            String baseUrl = provider.getBaseUrl();
+
+            log.info("Calling Anthropic API (stream): {}", baseUrl);
+
+            WebClient webClient = webClientBuilder
+                    .baseUrl(baseUrl)
+                    .defaultHeader("x-api-key", apiKey)
+                    .defaultHeader("Content-Type", "application/json")
+                    .defaultHeader("anthropic-version", "2023-06-01")
+                    .build();
+
+            return webClient.post()
+                    .uri("/v1/messages")
+                    .bodyValue(request)
+                    .retrieve()
+                    .bodyToFlux(String.class)
+                    .map(chunk -> {
+                        // 保留原始SSE格式
+                        if (chunk != null && !chunk.trim().isEmpty()) {
+                            return chunk;
+                        }
+                        return "";
+                    })
+                    .filter(chunk -> !chunk.isEmpty())
+                    .doOnComplete(() -> log.info("Anthropic stream completed"))
+                    .doOnError(error -> log.error("Anthropic stream error", error));
+
+        } catch (Exception e) {
+            log.error("Anthropic stream call failed", e);
+            return Flux.error(new RuntimeException("Anthropic stream call failed: " + e.getMessage(), e));
         }
     }
 
