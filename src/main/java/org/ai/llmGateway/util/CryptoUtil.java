@@ -140,4 +140,24 @@ public class CryptoUtil {
         String randomPart = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         return "lgw_" + randomPart.substring(0, 24);
     }
+
+    /**
+     * 加密API密钥（专用方法，与Provider密钥使用相同的加密方式）
+     *
+     * @param apiKey 明文密钥
+     * @return 加密后的密钥
+     */
+    public static String encryptApiKey(String apiKey) {
+        return encrypt(apiKey);
+    }
+
+    /**
+     * 解密API密钥（专用方法）
+     *
+     * @param encryptedApiKey 加密后的密钥
+     * @return 明文密钥
+     */
+    public static String decryptApiKey(String encryptedApiKey) {
+        return decrypt(encryptedApiKey);
+    }
 }

@@ -36,6 +36,7 @@ export interface ApiKey {
   rateLimitRpm: number
   rateLimitRpd: number
   enabled: boolean
+  isLegacy?: boolean  // 是否为legacy密钥（新增）
   createdAt: string
   updatedAt: string
 }
@@ -97,6 +98,24 @@ export interface CreateApiKeyDto {
   name: string
   rateLimitRpm?: number
   rateLimitRpd?: number
+}
+
+// 更新API密钥DTO（新增）
+export interface UpdateApiKeyDto {
+  name: string
+  rateLimitRpm?: number
+  rateLimitRpd?: number
+  enabled?: boolean
+}
+
+// 查看完整密钥响应（新增）
+export interface RevealApiKeyResponse {
+  id: number
+  fullKey: string | null
+  name: string
+  isLegacy: boolean
+  createdAt: string
+  updatedAt: string
 }
 
 // 日志筛选参数

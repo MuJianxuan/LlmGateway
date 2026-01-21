@@ -43,6 +43,38 @@ public class ApiKeyController {
         return ResponseEntity.status(HttpStatus.CREATED).body(key);
     }
 
+    /**
+     * 更新API密钥（新增）
+     */
+    @PatchMapping("/{id}")
+    public ResponseEntity<ApiKeyResponse> updateApiKey(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateApiKeyRequest request) {
+        log.info("Updating API key: id={}", id);
+        ApiKeyResponse key = apiKeyService.updateApiKey(id, request);
+        return ResponseEntity.ok(key);
+    }
+
+    /**
+     * 查看完整密钥（新增）
+     */
+    @GetMapping("/{id}/reveal")
+    public ResponseEntity<RevealApiKeyResponse> revealApiKey(@PathVariable Long id) {
+        log.info("Revealing API key: id={}", id);
+        RevealApiKeyResponse key = apiKeyService.revealApiKey(id);
+        return ResponseEntity.ok(key);
+    }
+
+    /**
+     * 重新生成密钥（新增，可选）
+     */
+    @PostMapping("/{id}/regenerate")
+    public ResponseEntity<ApiKeyResponse> regenerateApiKey(@PathVariable Long id) {
+        log.info("Regenerating API key: id={}", id);
+        ApiKeyResponse key = apiKeyService.regenerateApiKey(id);
+        return ResponseEntity.ok(key);
+    }
+
     @PatchMapping("/{id}/toggle")
     public ResponseEntity<ApiKeyResponse> toggleApiKey(
             @PathVariable Long id,

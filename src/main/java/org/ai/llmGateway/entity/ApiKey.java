@@ -24,10 +24,18 @@ public class ApiKey {
     private Long id;
 
     /**
-     * SHA256哈希的密钥
+     * SHA256哈希的密钥（遗留字段，用于向后兼容）
+     * @deprecated 使用 keyEncrypted 替代
      */
-    @Column(name = "key_hash", nullable = false, unique = true, length = 64)
+    @Column(name = "key_hash", length = 64, nullable = true)
+    @Deprecated
     private String keyHash;
+
+    /**
+     * AES-256-GCM加密的完整密钥
+     */
+    @Column(name = "key_encrypted")
+    private String keyEncrypted;
 
     /**
      * 密钥名称（便于识别）
@@ -40,6 +48,12 @@ public class ApiKey {
      */
     @Column(name = "enabled", nullable = false)
     private Boolean enabled = true;
+
+    /**
+     * 是否为legacy密钥（使用SHA256哈希）
+     */
+    @Column(name = "is_legacy", nullable = false)
+    private Boolean isLegacy = true;
 
     /**
      * 每分钟请求限制
@@ -74,5 +88,12 @@ public class ApiKey {
     @PreUpdate
     protected void onUpdate() {
         updatedAt = LocalDateTime.now();
+    }
+
+    /**
+     * 判断是否为加密密钥（可解密）
+     */
+    public boolean isEncrypted() {
+        return !this.isLegacy && this.keyEncrypted != null;
     }
 }

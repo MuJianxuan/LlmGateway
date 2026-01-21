@@ -40,10 +40,14 @@ public class ApiKeyService {
 
         // 生成密钥
         String fullKey = CryptoUtil.generateApiKey();
-        String keyHash = CryptoUtil.sha256Hash(fullKey);
+
+        // 加密存储
+        String encryptedKey = CryptoUtil.encryptApiKey(fullKey);
 
         ApiKey apiKey = new ApiKey();
-        apiKey.setKeyHash(keyHash);
+        apiKey.setKeyEncrypted(encryptedKey);
+        apiKey.setKeyHash(null);  // 新创建的加密密钥不需要keyHash
+        apiKey.setIsLegacy(false);  // 标记为新式加密密钥
         apiKey.setName(request.getName());
         apiKey.setEnabled(true);
         apiKey.setRateLimitRpm(request.getRateLimitRpm() != null ? request.getRateLimitRpm() : 1000);
@@ -56,7 +60,7 @@ public class ApiKeyService {
 
         return ApiKeyResponse.builder()
                 .id(apiKey.getId())
-                .keyPrefix(fullKey.substring(0, 8) + "...")
+                .keyPrefix(extractKeyPrefix(fullKey))
                 .fullKey(fullKey)  // 仅创建时返回完整密钥
                 .name(apiKey.getName())
                 .enabled(apiKey.getEnabled())
@@ -102,19 +106,35 @@ public class ApiKeyService {
      */
     @Cacheable(value = "apiKey", key = "#keyHash")
     public ApiKey validateApiKey(String keyHash) {
-        ApiKey apiKey = apiKeyRepository.findByKeyHash(keyHash).orElse(null);
-
-        if (apiKey == null) {
-            log.warn("Invalid API key hash attempted");
-            return null;
+        // 先尝试查找加密密钥
+        List<ApiKey> allKeys = apiKeyRepository.findAll();
+        
+        for (ApiKey apiKey : allKeys) {
+            if (!apiKey.getEnabled()) {
+                continue;
+            }
+            
+            if (apiKey.isEncrypted()) {
+                // 新式加密密钥：解密后比对哈希
+                try {
+                    String decryptedKey = CryptoUtil.decryptApiKey(apiKey.getKeyEncrypted());
+                    String decryptedHash = CryptoUtil.sha256Hash(decryptedKey);
+                    if (decryptedHash.equals(keyHash)) {
+                        return apiKey;
+                    }
+                } catch (Exception e) {
+                    log.warn("Failed to decrypt API key: id={}", apiKey.getId(), e);
+                }
+            } else {
+                // Legacy哈希密钥：直接比对
+                if (apiKey.getKeyHash() != null && apiKey.getKeyHash().equals(keyHash)) {
+                    return apiKey;
+                }
+            }
         }
 
-        if (!apiKey.getEnabled()) {
-            log.warn("API key is disabled: id={}", apiKey.getId());
-            return null;
-        }
-
-        return apiKey;
+        log.warn("Invalid API key hash attempted");
+        return null;
     }
 
     /**
@@ -167,13 +187,127 @@ public class ApiKeyService {
         log.info("API key deleted: id={}", id);
     }
 
+    // ==================== 新增方法 ====================
+
+    /**
+     * 更新API密钥
+     */
+    @Transactional
+    public ApiKeyResponse updateApiKey(Long id, UpdateApiKeyRequest request) {
+        log.info("Updating API key: id={}, name={}", id, request.getName());
+
+        ApiKey apiKey = apiKeyRepository.findById(id)
+                .orElseThrow(() -> new ApiKeyNotFoundException("API key not found with id: " + id));
+
+        // 更新字段
+        apiKey.setName(request.getName());
+        if (request.getRateLimitRpm() != null) {
+            apiKey.setRateLimitRpm(request.getRateLimitRpm());
+        }
+        if (request.getRateLimitRpd() != null) {
+            apiKey.setRateLimitRpd(request.getRateLimitRpd());
+        }
+        if (request.getEnabled() != null) {
+            apiKey.setEnabled(request.getEnabled());
+        }
+        apiKey.setUpdatedAt(LocalDateTime.now());
+
+        apiKey = apiKeyRepository.save(apiKey);
+        log.info("API key updated successfully: id={}", id);
+
+        return toResponse(apiKey);
+    }
+
+    /**
+     * 查看完整密钥
+     */
+    public RevealApiKeyResponse revealApiKey(Long id) {
+        log.info("Revealing API key: id={}", id);
+
+        ApiKey apiKey = apiKeyRepository.findById(id)
+                .orElseThrow(() -> new ApiKeyNotFoundException("API key not found with id: " + id));
+
+        if (apiKey.isEncrypted()) {
+            // 新式加密密钥：解密
+            try {
+                String fullKey = CryptoUtil.decryptApiKey(apiKey.getKeyEncrypted());
+                return RevealApiKeyResponse.builder()
+                        .id(apiKey.getId())
+                        .fullKey(fullKey)
+                        .name(apiKey.getName())
+                        .isLegacy(false)
+                        .createdAt(apiKey.getCreatedAt())
+                        .updatedAt(apiKey.getUpdatedAt())
+                        .build();
+            } catch (Exception e) {
+                log.error("Failed to decrypt API key: id={}", id, e);
+                throw new RuntimeException("Failed to decrypt API key", e);
+            }
+        } else {
+            // Legacy哈希密钥：无法还原
+            return RevealApiKeyResponse.builder()
+                    .id(apiKey.getId())
+                    .fullKey(null)
+                    .name(apiKey.getName())
+                    .isLegacy(true)
+                    .createdAt(apiKey.getCreatedAt())
+                    .updatedAt(apiKey.getUpdatedAt())
+                    .build();
+        }
+    }
+
+    /**
+     * 重新生成密钥（升级到加密存储）
+     */
+    @Transactional
+    public ApiKeyResponse regenerateApiKey(Long id) {
+        log.info("Regenerating API key: id={}", id);
+
+        ApiKey apiKey = apiKeyRepository.findById(id)
+                .orElseThrow(() -> new ApiKeyNotFoundException("API key not found with id: " + id));
+
+        // 生成新密钥
+        String newFullKey = CryptoUtil.generateApiKey();
+        String encryptedKey = CryptoUtil.encryptApiKey(newFullKey);
+
+        // 更新为加密存储
+        apiKey.setKeyEncrypted(encryptedKey);
+        apiKey.setIsLegacy(false);
+        apiKey.setUpdatedAt(LocalDateTime.now());
+
+        apiKey = apiKeyRepository.save(apiKey);
+        log.info("API key regenerated successfully: id={}", id);
+
+        return ApiKeyResponse.builder()
+                .id(apiKey.getId())
+                .keyPrefix(extractKeyPrefix(newFullKey))
+                .fullKey(newFullKey)
+                .name(apiKey.getName())
+                .enabled(apiKey.getEnabled())
+                .rateLimitRpm(apiKey.getRateLimitRpm())
+                .rateLimitRpd(apiKey.getRateLimitRpd())
+                .createdAt(apiKey.getCreatedAt())
+                .updatedAt(apiKey.getUpdatedAt())
+                .build();
+    }
+
     /**
      * 转换为响应DTO
      */
     private ApiKeyResponse toResponse(ApiKey apiKey) {
         String keyPrefix = "";
-        // 注意：正常情况下我们只有hash，无法还原前缀
-        // 这里简化处理：返回固定格式
+        
+        if (apiKey.isEncrypted()) {
+            try {
+                String decryptedKey = CryptoUtil.decryptApiKey(apiKey.getKeyEncrypted());
+                keyPrefix = extractKeyPrefix(decryptedKey);
+            } catch (Exception e) {
+                log.warn("Failed to decrypt key prefix for id={}", apiKey.getId());
+            }
+        } else if (apiKey.getKeyHash() != null) {
+            // Legacy密钥：返回哈希前8位
+            keyPrefix = apiKey.getKeyHash().substring(0, Math.min(8, apiKey.getKeyHash().length())) + "...";
+        }
         
         return ApiKeyResponse.builder()
                 .id(apiKey.getId())
@@ -185,5 +319,15 @@ public class ApiKeyService {
                 .createdAt(apiKey.getCreatedAt())
                 .updatedAt(apiKey.getUpdatedAt())
                 .build();
+    }
+
+    /**
+     * 提取密钥前缀（前12个字符）
+     */
+    private String extractKeyPrefix(String fullKey) {
+        if (fullKey == null || fullKey.length() <= 12) {
+            return fullKey;
+        }
+        return fullKey.substring(0, 12) + "...";
     }
 }

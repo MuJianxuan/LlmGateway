@@ -12,6 +12,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.reactive.function.client.WebClient;
 
 import java.time.LocalDateTime;
 
@@ -39,7 +40,7 @@ class LlmProviderServiceIntegrationTest {
         // 创建RestTemplate和ObjectMapper
         restTemplate = new RestTemplate();
         objectMapper = new ObjectMapper();
-        llmProviderService = new LlmProviderService(restTemplate, objectMapper);
+        llmProviderService = new LlmProviderService(restTemplate, WebClient.builder(), objectMapper);
 
         // 初始化MockRestServiceServer
         mockServer = MockRestServiceServer.createServer(restTemplate);

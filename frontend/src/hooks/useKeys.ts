@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { getApiKeys, createApiKey, deleteApiKey, toggleApiKey } from '../services/keyService'
-import type { CreateApiKeyDto } from '../types'
+import { getApiKeys, createApiKey, deleteApiKey, toggleApiKey, updateApiKey, revealApiKey } from '../services/keyService'
+import type { CreateApiKeyDto, UpdateApiKeyDto } from '../types'
 
 // 查询键
 export const KEYS_QUERY_KEY = ['keys']
@@ -46,5 +46,24 @@ export const useToggleApiKey = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: KEYS_QUERY_KEY })
     },
+  })
+}
+
+// 更新API密钥（新增）
+export const useUpdateApiKey = () => {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ id, data }: { id: number; data: UpdateApiKeyDto }) => updateApiKey(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: KEYS_QUERY_KEY })
+    },
+  })
+}
+
+// 查看完整密钥（新增）
+export const useRevealApiKey = () => {
+  return useMutation({
+    mutationFn: (id: number) => revealApiKey(id),
   })
 }
