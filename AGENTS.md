@@ -55,5 +55,3 @@ npm run lint             # 执行 ESLint 检查
 - 所有外部依赖版本在 `pom.xml` 中统一管理
 - 流式响应采用SSE（Server-Sent Events）协议
 - 健康检查间隔30秒，连续3次失败标记为unhealthy
-
-IMPORTANT: When applicable, prefer using intellij-index MCP tools for code navigation and refactoring.
