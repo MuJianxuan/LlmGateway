@@ -42,7 +42,7 @@ export const useToggleApiKey = () => {
   const queryClient = useQueryClient()
   
   return useMutation({
-    mutationFn: (id: number) => toggleApiKey(id),
+    mutationFn: ({ id, enabled }: { id: number; enabled: boolean }) => toggleApiKey(id, enabled),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: KEYS_QUERY_KEY })
     },

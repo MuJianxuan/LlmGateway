@@ -43,7 +43,9 @@ export const deleteApiKey = async (id: number): Promise<void> => {
 }
 
 // 启用/禁用API密钥
-export const toggleApiKey = async (id: number): Promise<ApiKey> => {
-  const response = await api.patch(`/admin/api/keys/${id}/toggle`)
+export const toggleApiKey = async (id: number, enabled: boolean): Promise<ApiKey> => {
+  const response = await api.patch(`/admin/api/keys/${id}/toggle`, {}, {
+    params: { enabled: !enabled }
+  })
   return response.data
 }

@@ -106,12 +106,12 @@ public class ApiKeyService {
      */
     @Cacheable(value = "apiKey", key = "#keyHash")
     public ApiKey validateApiKey(String keyHash) {
-        // 先尝试查找加密密钥
+        // 首先检查所有密钥，包括加密和未加密的
         List<ApiKey> allKeys = apiKeyRepository.findAll();
         
         for (ApiKey apiKey : allKeys) {
             if (!apiKey.getEnabled()) {
-                continue;
+                continue; // 跳过禁用的密钥
             }
             
             if (apiKey.isEncrypted()) {
@@ -165,12 +165,18 @@ public class ApiKeyService {
         ApiKey apiKey = apiKeyRepository.findById(id)
                 .orElseThrow(() -> new ApiKeyNotFoundException("API key not found with id: " + id));
 
-        apiKey.setEnabled(enabled);
+        // 如果没有提供enabled参数，则切换当前状态
+        Boolean newEnabled = enabled;
+        if (newEnabled == null) {
+            newEnabled = !apiKey.getEnabled();
+        }
+        
+        apiKey.setEnabled(newEnabled);
         apiKey.setUpdatedAt(LocalDateTime.now());
 
         apiKey = apiKeyRepository.save(apiKey);
 
-        log.info("API key {}ed: id={}", enabled ? "enabl" : "disabl", id);
+        log.info("API key {}ed: id={}", newEnabled ? "enabl" : "disabl", id);
 
         return toResponse(apiKey);
     }

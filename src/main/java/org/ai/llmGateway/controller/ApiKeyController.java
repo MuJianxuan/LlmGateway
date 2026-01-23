@@ -78,9 +78,9 @@ public class ApiKeyController {
     @PatchMapping("/{id}/toggle")
     public ResponseEntity<ApiKeyResponse> toggleApiKey(
             @PathVariable Long id,
-            @RequestParam Boolean enabled) {
+            @RequestParam(required = false) Boolean enabled) {
         log.info("Toggling API key: id={}, enabled={}", id, enabled);
-        ApiKeyResponse key = apiKeyService.toggleApiKey(id, enabled);
+        ApiKeyResponse key = apiKeyService.toggleApiKey(id, enabled != null ? enabled : null);
         return ResponseEntity.ok(key);
     }
 

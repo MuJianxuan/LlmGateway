@@ -93,8 +93,8 @@ const Keys: React.FC = () => {
     }
   }
 
-  const handleToggle = (id: number) => {
-    toggleKeyMutation.mutate(id)
+  const handleToggle = (id: number, currentEnabled: boolean) => {
+    toggleKeyMutation.mutate({ id, enabled: currentEnabled })
   }
 
   const handleCopy = (key: string) => {
@@ -196,7 +196,7 @@ const Keys: React.FC = () => {
                       <Button
                         variant="outline"
                         size="icon"
-                        onClick={() => handleToggle(key.id)}
+                        onClick={() => handleToggle(key.id, key.enabled)}
                         className="cursor-pointer"
                         title={key.enabled ? '禁用' : '启用'}
                       >

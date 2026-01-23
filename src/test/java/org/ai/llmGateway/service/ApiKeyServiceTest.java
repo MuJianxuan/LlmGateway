@@ -5,6 +5,7 @@ import org.ai.llmGateway.entity.ApiKey;
 import org.ai.llmGateway.exception.ApiKeyNotFoundException;
 import org.ai.llmGateway.repository.ApiKeyRepository;
 import org.ai.llmGateway.repository.RequestLogRepository;
+import org.ai.llmGateway.util.CryptoUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -43,6 +44,8 @@ class ApiKeyServiceTest {
         testApiKey.setId(1L);
         testApiKey.setName("test-key");
         testApiKey.setKeyHash("lgw_test_hash");
+        testApiKey.setKeyEncrypted(null); // legacy key
+        testApiKey.setIsLegacy(true);
         testApiKey.setEnabled(true);
         testApiKey.setRateLimitRpm(100);
         testApiKey.setRateLimitRpd(10000);
@@ -167,7 +170,7 @@ class ApiKeyServiceTest {
 
     @Test
     void testValidateApiKey_Valid() {
-        when(apiKeyRepository.findByKeyHash("lgw_test_hash")).thenReturn(Optional.of(testApiKey));
+        when(apiKeyRepository.findAll()).thenReturn(List.of(testApiKey));
 
         var result = apiKeyService.validateApiKey("lgw_test_hash");
 
@@ -175,30 +178,30 @@ class ApiKeyServiceTest {
         assertEquals("test-key", result.getName());
         assertTrue(result.getEnabled());
 
-        verify(apiKeyRepository, times(1)).findByKeyHash("lgw_test_hash");
+        verify(apiKeyRepository, times(1)).findAll();
     }
 
     @Test
     void testValidateApiKey_NotFound() {
-        when(apiKeyRepository.findByKeyHash("invalid_hash")).thenReturn(Optional.empty());
+        when(apiKeyRepository.findAll()).thenReturn(List.of());
 
         var result = apiKeyService.validateApiKey("invalid_hash");
 
         assertNull(result);
 
-        verify(apiKeyRepository, times(1)).findByKeyHash("invalid_hash");
+        verify(apiKeyRepository, times(1)).findAll();
     }
 
     @Test
     void testValidateApiKey_Disabled() {
         testApiKey.setEnabled(false);
-        when(apiKeyRepository.findByKeyHash("lgw_test_hash")).thenReturn(Optional.of(testApiKey));
+        when(apiKeyRepository.findAll()).thenReturn(List.of(testApiKey));
 
         var result = apiKeyService.validateApiKey("lgw_test_hash");
 
         assertNull(result);
 
-        verify(apiKeyRepository, times(1)).findByKeyHash("lgw_test_hash");
+        verify(apiKeyRepository, times(1)).findAll();
     }
 
     @Test
@@ -215,23 +218,34 @@ class ApiKeyServiceTest {
 
     @Test
     void testAuthenticate_ValidKey() {
-        when(apiKeyRepository.findByKeyHash(anyString())).thenReturn(Optional.of(testApiKey));
+        // 创建一个专门用于测试认证的API密钥，使用正确的哈希值
+        ApiKey authTestKey = new ApiKey();
+        authTestKey.setId(1L);
+        authTestKey.setName("auth-test-key");
+        authTestKey.setKeyHash(CryptoUtil.sha256Hash("lgw_test_key"));
+        authTestKey.setEnabled(true);
+        authTestKey.setRateLimitRpm(100);
+        authTestKey.setRateLimitRpd(10000);
+        authTestKey.setCreatedAt(LocalDateTime.now());
+        authTestKey.setUpdatedAt(LocalDateTime.now());
+        
+        when(apiKeyRepository.findAll()).thenReturn(List.of(authTestKey));
 
         var result = apiKeyService.authenticate("Bearer lgw_test_key");
 
         assertNotNull(result);
-        assertEquals("test-key", result.getName());
+        assertEquals("auth-test-key", result.getName());
 
-        verify(apiKeyRepository, times(1)).findByKeyHash(anyString());
+        verify(apiKeyRepository, times(1)).findAll();
     }
 
     @Test
     void testAuthenticate_InvalidKey() {
-        when(apiKeyRepository.findByKeyHash(anyString())).thenReturn(Optional.empty());
+        when(apiKeyRepository.findAll()).thenReturn(List.of());
 
         assertThrows(org.ai.llmGateway.exception.UnauthorizedException.class,
             () -> apiKeyService.authenticate("Bearer invalid_key"));
 
-        verify(apiKeyRepository, times(1)).findByKeyHash(anyString());
+        verify(apiKeyRepository, times(1)).findAll();
     }
 }
