@@ -47,14 +47,17 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
         )}
       >
         <div className="flex h-full flex-col">
-          {/* Logo */}
+          {/* Logo - 仅桌面端显示完整版 */}
           <div className="flex h-16 items-center justify-between px-6 border-b border-slate-200/50">
             <div className="flex items-center space-x-2">
               <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center">
                 <span className="text-white font-bold text-lg">L</span>
               </div>
-              <span className="font-heading font-bold text-xl text-slate-900">
+              <span className="font-heading font-bold text-xl text-slate-900 hidden lg:block">
                 LLM Gateway
+              </span>
+              <span className="font-heading font-bold text-lg text-slate-900 lg:hidden">
+                Gateway
               </span>
             </div>
             <Button
@@ -114,17 +117,28 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
       <div className="lg:pl-64">
         {/* 顶部导航栏 */}
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200/50 bg-white/80 backdrop-blur-md px-4 sm:px-6 lg:px-8">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="lg:hidden"
-            onClick={() => setSidebarOpen(true)}
-          >
-            <Menu className="h-6 w-6" />
-          </Button>
+          <div className="flex items-center space-x-3">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="lg:hidden"
+              onClick={() => setSidebarOpen(true)}
+            >
+              <Menu className="h-6 w-6" />
+            </Button>
+            {/* 移动端 Logo */}
+            <div className="flex items-center space-x-2 lg:hidden">
+              <div className="h-7 w-7 rounded-lg bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center">
+                <span className="text-white font-bold text-sm">L</span>
+              </div>
+              <span className="font-heading font-bold text-lg text-slate-900">
+                LLM Gateway
+              </span>
+            </div>
+          </div>
 
           <div className="flex items-center space-x-4">
-            <div className="text-sm text-slate-600">
+            <div className="text-sm text-slate-600 hidden sm:block">
               API服务器: <span className="font-medium text-slate-900">运行中</span>
             </div>
           </div>
