@@ -1,5 +1,4 @@
 import React from 'react'
-import Layout from '../components/layout/Layout'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card'
 import { useStatistics } from '../hooks/useStatistics'
 import { formatNumber, formatPercent, formatLatency, formatCurrency } from '../utils/format'
@@ -10,21 +9,17 @@ const Dashboard: React.FC = () => {
 
   if (isLoading) {
     return (
-      <Layout>
-        <div className="flex items-center justify-center h-64">
-          <div className="text-slate-600">加载中...</div>
-        </div>
-      </Layout>
+      <div className="flex items-center justify-center h-64">
+        <div className="text-slate-600">加载中...</div>
+      </div>
     )
   }
 
   if (error) {
     return (
-      <Layout>
-        <div className="flex items-center justify-center h-64">
-          <div className="text-red-600">加载失败，请检查API连接</div>
-        </div>
-      </Layout>
+      <div className="flex items-center justify-center h-64">
+        <div className="text-red-600">加载失败，请检查API连接</div>
+      </div>
     )
   }
 
@@ -64,8 +59,7 @@ const Dashboard: React.FC = () => {
   ]
 
   return (
-    <Layout>
-      <div className="space-y-6">
+    <div className="space-y-6">
         {/* 页面标题 */}
         <div>
           <h1 className="font-heading text-3xl font-bold text-slate-900">仪表盘</h1>
@@ -147,7 +141,6 @@ const Dashboard: React.FC = () => {
           </CardContent>
         </Card>
       </div>
-    </Layout>
   )
 }
 

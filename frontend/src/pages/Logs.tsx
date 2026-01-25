@@ -1,5 +1,4 @@
 import React, { useState } from 'react'
-import Layout from '../components/layout/Layout'
 import { Card, CardContent } from '../components/ui/Card'
 import { Input } from '../components/ui/Input'
 import { useLogs } from '../hooks/useLogs'
@@ -30,17 +29,14 @@ const Logs: React.FC = () => {
 
   if (isLoading) {
     return (
-      <Layout>
-        <div className="flex items-center justify-center h-64">
-          <Loader2 className="h-6 w-6 animate-spin text-slate-600" />
-        </div>
-      </Layout>
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="h-6 w-6 animate-spin text-slate-600" />
+      </div>
     )
   }
 
   return (
-    <Layout>
-      <div className="space-y-6">
+    <div className="space-y-6">
         {/* 页面标题 */}
         <div>
           <h1 className="font-heading text-3xl font-bold text-slate-900">请求日志</h1>
@@ -147,7 +143,6 @@ const Logs: React.FC = () => {
           </div>
         </Card>
       </div>
-    </Layout>
   )
 }
 

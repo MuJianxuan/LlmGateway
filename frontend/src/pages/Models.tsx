@@ -1,5 +1,4 @@
 import React, { useState } from 'react'
-import Layout from '../components/layout/Layout'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
@@ -50,17 +49,14 @@ const Models: React.FC = () => {
   
   if (error) {
     return (
-      <Layout>
-        <div className="flex items-center justify-center h-64">
-          <div className="text-red-600">加载失败，请检查API连接</div>
-        </div>
-      </Layout>
+      <div className="flex items-center justify-center h-64">
+        <div className="text-red-600">加载失败，请检查API连接</div>
+      </div>
     )
   }
   
   return (
-    <Layout>
-      <div className="space-y-6">
+    <div className="space-y-6">
         {/* 标题栏 */}
         <div className="flex items-center justify-between">
           <div>
@@ -217,7 +213,6 @@ const Models: React.FC = () => {
           </Card>
         )}
       </div>
-    </Layout>
   )
 }
 
