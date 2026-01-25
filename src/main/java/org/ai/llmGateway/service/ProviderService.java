@@ -1,11 +1,7 @@
 package org.ai.llmGateway.service;
 
-import com.anthropic.client.AnthropicClient;
-import com.anthropic.core.http.Headers;
-import com.anthropic.models.messages.Model;
-import com.anthropic.models.messages.MessageCreateParams;
-import com.openai.models.chat.completions.ChatCompletion;
-import com.openai.models.chat.completions.ChatCompletionCreateParams;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.ai.llmGateway.dto.*;
@@ -13,11 +9,11 @@ import org.ai.llmGateway.entity.Provider;
 import org.ai.llmGateway.exception.ProviderNotFoundException;
 import org.ai.llmGateway.repository.ProviderRepository;
 import org.ai.llmGateway.util.CryptoUtil;
+import org.springframework.http.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestTemplate;
 
-import java.time.Duration;
-import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -32,6 +28,8 @@ import java.util.stream.Collectors;
 public class ProviderService {
 
     private final ProviderRepository providerRepository;
+    private final RestTemplate restTemplate;
+    private final ObjectMapper objectMapper;
 
     /**
      * 创建提供商
@@ -157,20 +155,71 @@ public class ProviderService {
 
     /**
      * 测试OpenAI连接
+     * 通过调用 /v1/models API 验证密钥有效性
      */
     private void testOpenAIConnection(String apiKey, String baseUrl) {
-        // 简单的连接测试 - 尝试获取模型列表
-        // 注意：这里使用WebClient或HTTP客户端会更好，但为了简化示例使用SDK
-        log.info("Testing OpenAI connection");
-        // 实际实现需要调用OpenAI API
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.setBearerAuth(apiKey);
+            
+            HttpEntity<Void> entity = new HttpEntity<>(headers);
+            String url = baseUrl + "/v1/models";
+            
+            log.info("Testing OpenAI connection to: {}", url);
+            
+            ResponseEntity<String> response = restTemplate.exchange(
+                url,
+                HttpMethod.GET,
+                entity,
+                String.class
+            );
+            
+            if (response.getStatusCode().is2xxSuccessful()) {
+                log.info("OpenAI connection test successful: status={}", response.getStatusCode());
+            } else {
+                throw new RuntimeException("Unexpected status code: " + response.getStatusCode());
+            }
+        } catch (Exception e) {
+            log.error("OpenAI connection test failed", e);
+            throw new RuntimeException("OpenAI connection failed: " + e.getMessage(), e);
+        }
     }
 
     /**
      * 测试Anthropic连接
+     * 通过发送最短测试消息验证密钥有效性
      */
     private void testAnthropicConnection(String apiKey, String baseUrl) {
-        log.info("Testing Anthropic connection");
-        // 实际实现需要调用Anthropic API
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            headers.set("x-api-key", apiKey);
+            headers.set("anthropic-version", "2023-06-01");
+            
+            // 构建最短测试消息
+            String testRequestBody = "{\"model\":\"claude-3-5-haiku-20241022\",\"max_tokens\":1,\"messages\":[{\"role\":\"user\",\"content\":\"Hi\"}]}";
+            
+            HttpEntity<String> entity = new HttpEntity<>(testRequestBody, headers);
+            String url = baseUrl + "/v1/messages";
+            
+            log.info("Testing Anthropic connection to: {}", url);
+            
+            ResponseEntity<String> response = restTemplate.exchange(
+                url,
+                HttpMethod.POST,
+                entity,
+                String.class
+            );
+            
+            if (response.getStatusCode().is2xxSuccessful()) {
+                log.info("Anthropic connection test successful: status={}", response.getStatusCode());
+            } else {
+                throw new RuntimeException("Unexpected status code: " + response.getStatusCode());
+            }
+        } catch (Exception e) {
+            log.error("Anthropic connection test failed", e);
+            throw new RuntimeException("Anthropic connection failed: " + e.getMessage(), e);
+        }
     }
 
     /**
@@ -207,5 +256,24 @@ public class ProviderService {
                 .createdAt(provider.getCreatedAt())
                 .updatedAt(provider.getUpdatedAt())
                 .build();
+    }
+
+    /**
+     * 更新提供商启用状态
+     */
+    @Transactional
+    public ProviderResponse updateProviderStatus(Long id, Boolean enabled) {
+        log.info("Updating provider status: id={}, enabled={}", id, enabled);
+        
+        Provider provider = providerRepository.findById(id)
+                .orElseThrow(() -> new ProviderNotFoundException("Provider not found with id: " + id));
+        
+        provider.setEnabled(enabled);
+        provider.setUpdatedAt(LocalDateTime.now());
+        
+        provider = providerRepository.save(provider);
+        log.info("Provider status updated: id={}, enabled={}", id, enabled);
+        
+        return toResponse(provider);
     }
 }

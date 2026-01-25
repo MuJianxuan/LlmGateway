@@ -79,7 +79,7 @@ public class HealthCheckService {
      * 定时健康检查所有启用的渠道
      * 每30秒执行一次
      */
-    @Scheduled(fixedDelay = HEALTH_CHECK_INTERVAL * 1000)
+//    @Scheduled(fixedDelay = HEALTH_CHECK_INTERVAL * 1000)
     public void scheduledHealthCheck() {
         log.debug("Starting scheduled health check for all enabled channels");
 
@@ -101,7 +101,7 @@ public class HealthCheckService {
      * 尝试恢复不健康的渠道
      * 每5分钟尝试一次
      */
-    @Scheduled(fixedDelay = 5 * 60 * 1000)
+//    @Scheduled(fixedDelay = 5 * 60 * 1000)
     public void attemptUnhealthyRecovery() {
         log.debug("Attempting recovery for unhealthy channels");
 

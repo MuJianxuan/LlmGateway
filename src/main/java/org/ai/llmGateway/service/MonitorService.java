@@ -88,7 +88,7 @@ public class MonitorService {
     /**
      * 聚合统计数据（每小时执行一次）
      */
-    @Scheduled(fixedRate = 60 * 60 * 1000)  // 每小时
+//    @Scheduled(fixedRate = 60 * 60 * 1000)  // 每小时
     @Transactional
     public void aggregateStatistics() {
         log.info("Aggregating statistics");

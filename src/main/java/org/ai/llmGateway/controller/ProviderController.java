@@ -62,8 +62,7 @@ public class ProviderController {
             @PathVariable Long id,
             @RequestParam Boolean enabled) {
         log.info("Toggling provider status: id={}, enabled={}", id, enabled);
-        // 实现提供商标记为enabled或disabled
-        // 需要在ProviderService中添加相应方法
-        return ResponseEntity.ok().build();
+        ProviderResponse provider = providerService.updateProviderStatus(id, enabled);
+        return ResponseEntity.ok(provider);
     }
 }
