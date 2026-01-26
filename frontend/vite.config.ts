@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
-  server: {
+server: {
     port: 5173,
     proxy: {
       // 代理API请求到后端
@@ -14,6 +14,11 @@ export default defineConfig({
         secure: false,
       },
       '/v1': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+        secure: false,
+      },
+      '/api': {
         target: 'http://localhost:8080',
         changeOrigin: true,
         secure: false,
