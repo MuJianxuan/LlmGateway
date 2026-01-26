@@ -1,11 +1,13 @@
 import React from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card'
 import { useStatistics } from '../hooks/useStatistics'
+import { useHealth } from '../hooks/useHealth'
 import { formatNumber, formatPercent, formatLatency, formatCurrency } from '../utils/format'
-import { Activity, CheckCircle, Clock, DollarSign, TrendingUp, TrendingDown } from 'lucide-react'
+import { Activity, CheckCircle, Clock, DollarSign, TrendingUp, TrendingDown, XCircle, HelpCircle } from 'lucide-react'
 
 const Dashboard: React.FC = () => {
   const { data: stats, isLoading, error } = useStatistics()
+  const { healthState, lastCheckTime } = useHealth(30000)
 
   if (isLoading) {
     return (
@@ -19,6 +21,25 @@ const Dashboard: React.FC = () => {
     return (
       <div className="flex items-center justify-center h-64">
         <div className="text-red-600">加载失败，请检查API连接</div>
+      </div>
+    )
+  }
+
+  // 健康状态指示器组件
+  const HealthIndicator = () => {
+    const config = {
+      healthy: { icon: CheckCircle, color: 'text-green-600', bg: 'bg-green-50', text: '系统正常' },
+      unhealthy: { icon: XCircle, color: 'text-red-600', bg: 'bg-red-50', text: '系统异常' },
+      checking: { icon: HelpCircle, color: 'text-yellow-600', bg: 'bg-yellow-50', text: '检测中...' },
+    }
+
+    const { icon: Icon, color, bg, text } = config[healthState]
+    const timeStr = lastCheckTime?.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) || '--:--:--'
+
+    return (
+      <div className={`flex items-center gap-2 px-3 py-1.5 rounded-lg ${bg}`} title={`最后检测: ${timeStr}`}>
+        <Icon className={`h-4 w-4 ${color}`} />
+        <span className={`text-sm font-medium ${color}`}>{text}</span>
       </div>
     )
   }
@@ -61,9 +82,12 @@ const Dashboard: React.FC = () => {
   return (
     <div className="space-y-6">
         {/* 页面标题 */}
-        <div>
-          <h1 className="font-heading text-3xl font-bold text-slate-900">仪表盘</h1>
-          <p className="mt-2 text-slate-600">查看系统运行状态和关键指标</p>
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="font-heading text-3xl font-bold text-slate-900">仪表盘</h1>
+            <p className="mt-2 text-slate-600">查看系统运行状态和关键指标</p>
+          </div>
+          <HealthIndicator />
         </div>
 
         {/* 指标卡片 */}

@@ -55,3 +55,6 @@ npm run lint             # 执行 ESLint 检查
 - 所有外部依赖版本在 `pom.xml` 中统一管理
 - 流式响应采用SSE（Server-Sent Events）协议
 - 健康检查间隔30秒，连续3次失败标记为unhealthy
+
+## 测试规则
+- 先怀疑是否已经启动了服务，不要直接启动前后端服务；
