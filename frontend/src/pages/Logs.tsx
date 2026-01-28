@@ -3,7 +3,7 @@ import { Card, CardContent } from '../components/ui/Card'
 import { Input } from '../components/ui/Input'
 import { Button } from '../components/ui/Button'
 import { useLogs, useLogDetail } from '../hooks/useLogs'
-import { Search, CheckCircle, XCircle, Loader2, ChevronLeft, ChevronRight, MoreVertical, Eye } from 'lucide-react'
+import { Search, CheckCircle, XCircle, Loader2, ChevronLeft, ChevronRight, MoreVertical, Eye, Copy } from 'lucide-react'
 import { formatRelativeTime, formatLatency } from '../utils/format'
 import { cn } from '../utils/cn'
 import type { LogFilters, RequestLog, RequestLogDetail } from '../types'
@@ -16,7 +16,8 @@ const Logs: React.FC = () => {
   })
   const [selectedLog, setSelectedLog] = useState<RequestLogDetail | null>(null)
   const [showDetail, setShowDetail] = useState(false)
-  
+  const [copied, setCopied] = useState<string | null>(null)
+
   const { data: logsData, isLoading } = useLogs(filters)
 
   const logs = logsData?.content || []
@@ -79,6 +80,16 @@ const Logs: React.FC = () => {
       })
     } catch (e) {
       return dateString
+    }
+  }
+
+  const handleCopy = async (text: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(label)
+      setTimeout(() => setCopied(null), 2000)
+    } catch (err) {
+      console.error('复制失败:', err)
     }
   }
 
@@ -389,9 +400,20 @@ const Logs: React.FC = () => {
 
               {/* 请求体 */}
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">
-                  请求体 (JSON)
-                </label>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="block text-sm font-medium text-slate-700">
+                    请求体 (JSON)
+                  </label>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => handleCopy(selectedLog.requestBody, '请求体')}
+                    className="text-xs"
+                  >
+                    <Copy className="h-3 w-3 mr-1" />
+                    {copied === '请求体' ? '已复制' : '复制'}
+                  </Button>
+                </div>
                 <pre className="p-4 bg-slate-50 border border-slate-200 rounded-md overflow-x-auto text-xs text-slate-800">
                   {selectedLog.requestBody}
                 </pre>
@@ -400,9 +422,20 @@ const Logs: React.FC = () => {
               {/* 响应体 */}
               {selectedLog.responseBody && (
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-2">
-                    响应体 (JSON)
-                  </label>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-sm font-medium text-slate-700">
+                      响应体 (JSON)
+                    </label>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => handleCopy(selectedLog.responseBody!, '响应体')}
+                      className="text-xs"
+                    >
+                      <Copy className="h-3 w-3 mr-1" />
+                      {copied === '响应体' ? '已复制' : '复制'}
+                    </Button>
+                  </div>
                   <pre className="p-4 bg-slate-50 border border-slate-200 rounded-md overflow-x-auto text-xs text-slate-800">
                     {selectedLog.responseBody}
                   </pre>
