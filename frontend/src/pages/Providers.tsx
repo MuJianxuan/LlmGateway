@@ -2,10 +2,10 @@ import React, { useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
-import { useProviders, useCreateProvider, useDeleteProvider, useToggleProvider, useTestProvider } from '../hooks/useProviders'
+import { useProviders, useCreateProvider, useDeleteProvider, useToggleProvider, useTestProvider, useUpdateProvider } from '../hooks/useProviders'
 import { useSyncModels } from '../hooks/useModels'
-import type { Provider, CreateProviderDto } from '../types'
-import { Plus, Trash2, Power, CheckCircle, XCircle, Loader2, Globe, TestTube, RefreshCw } from 'lucide-react'
+import type { Provider, CreateProviderDto, UpdateProviderDto } from '../types'
+import { Plus, Trash2, Power, CheckCircle, XCircle, Loader2, Globe, TestTube, RefreshCw, Edit } from 'lucide-react'
 
 const Providers: React.FC = () => {
   const { data: providers, isLoading } = useProviders()
@@ -13,10 +13,16 @@ const Providers: React.FC = () => {
   const deleteProviderMutation = useDeleteProvider()
   const toggleProviderMutation = useToggleProvider()
   const testProviderMutation = useTestProvider()
+  const updateProviderMutation = useUpdateProvider()
   const syncModelsMutation = useSyncModels()
 
   const [showForm, setShowForm] = useState(false)
   const [testingProvider, setTestingProvider] = useState<number | null>(null)
+  const [editingProvider, setEditingProvider] = useState<Provider | null>(null)
+  const [editFormData, setEditFormData] = useState<UpdateProviderDto>({
+    baseUrl: '',
+    apiKey: ''
+  })
 
   const [formData, setFormData] = useState<CreateProviderDto>({
     name: '',
@@ -65,6 +71,31 @@ const Providers: React.FC = () => {
     } else {
       setFormData({ ...formData, providerType, baseUrl: 'https://api.anthropic.com' })
     }
+  }
+
+  const handleEdit = (provider: Provider) => {
+    setEditingProvider(provider)
+    setEditFormData({
+      baseUrl: provider.baseUrl || '',
+      apiKey: ''
+    })
+  }
+
+  const handleEditSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (editingProvider) {
+      await updateProviderMutation.mutateAsync({
+        id: editingProvider.id,
+        data: editFormData
+      })
+      setEditingProvider(null)
+      setEditFormData({ baseUrl: '', apiKey: '' })
+    }
+  }
+
+  const cancelEdit = () => {
+    setEditingProvider(null)
+    setEditFormData({ baseUrl: '', apiKey: '' })
   }
 
   if (isLoading) {
@@ -178,6 +209,66 @@ const Providers: React.FC = () => {
           </Card>
         )}
 
+        {/* 编辑表单 */}
+        {editingProvider && (
+          <Card>
+            <CardHeader>
+              <CardTitle>编辑提供商: {editingProvider.name}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleEditSubmit} className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">
+                    API密钥
+                  </label>
+                  <Input
+                    type="password"
+                    value={editFormData.apiKey}
+                    onChange={(e) => setEditFormData({ ...editFormData, apiKey: e.target.value })}
+                    placeholder="填写则覆盖原密钥，留空则不修改"
+                    className="cursor-text"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">
+                    Base URL
+                  </label>
+                  <Input
+                    type="url"
+                    value={editFormData.baseUrl}
+                    onChange={(e) => setEditFormData({ ...editFormData, baseUrl: e.target.value })}
+                    placeholder="https://api.openai.com"
+                    required
+                    className="cursor-text"
+                  />
+                </div>
+
+                <div className="flex space-x-2">
+                  <Button
+                    type="submit"
+                    disabled={updateProviderMutation.isPending}
+                    className="cursor-pointer"
+                  >
+                    {updateProviderMutation.isPending ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : null}
+                    保存
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={cancelEdit}
+                    className="cursor-pointer"
+                  >
+                    取消
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+        )}
+
         {/* 提供商列表 */}
         <div className="grid gap-4">
           {providers && providers.length > 0 ? (
@@ -222,6 +313,15 @@ const Providers: React.FC = () => {
                       </div>
                     </div>
                     <div className="flex items-center space-x-2">
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        onClick={() => handleEdit(provider)}
+                        className="cursor-pointer"
+                        title="编辑"
+                      >
+                        <Edit className="h-4 w-4" />
+                      </Button>
                       <Button
                         variant="outline"
                         size="sm"

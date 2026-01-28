@@ -81,6 +81,12 @@ export interface CreateProviderDto {
   baseUrl?: string
 }
 
+// 更新提供商DTO
+export interface UpdateProviderDto {
+  baseUrl?: string
+  apiKey?: string
+}
+
 // 创建渠道DTO
 export interface CreateChannelDto {
   name: string

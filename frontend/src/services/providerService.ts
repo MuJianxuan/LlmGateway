@@ -19,6 +19,12 @@ export interface CreateProviderDto {
   baseUrl: string
 }
 
+// 更新提供商DTO
+export interface UpdateProviderDto {
+  baseUrl?: string
+  apiKey?: string
+}
+
 // 测试连接响应
 export interface TestConnectionResponse {
   success: boolean
@@ -55,6 +61,11 @@ export const createProvider = async (data: CreateProviderDto): Promise<Provider>
  */
 export const testProviderConnection = async (id: number): Promise<TestConnectionResponse> => {
   const response = await api.post(`/admin/api/providers/${id}/test`)
+  return response.data
+}
+
+export const updateProvider = async (id: number, data: UpdateProviderDto): Promise<Provider> => {
+  const response = await api.put(`/admin/api/providers/${id}`, data)
   return response.data
 }
 

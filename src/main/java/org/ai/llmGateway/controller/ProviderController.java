@@ -65,4 +65,13 @@ public class ProviderController {
         ProviderResponse provider = providerService.updateProviderStatus(id, enabled);
         return ResponseEntity.ok(provider);
     }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<ProviderResponse> updateProvider(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateProviderRequest request) {
+        log.info("Updating provider: id={}", id);
+        ProviderResponse provider = providerService.updateProvider(id, request);
+        return ResponseEntity.ok(provider);
+    }
 }

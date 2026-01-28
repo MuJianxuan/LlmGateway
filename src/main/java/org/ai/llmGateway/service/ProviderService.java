@@ -259,6 +259,34 @@ public class ProviderService {
     }
 
     /**
+     * 更新提供商
+     */
+    @Transactional
+    public ProviderResponse updateProvider(Long id, UpdateProviderRequest request) {
+        log.info("Updating provider: id={}", id);
+
+        Provider provider = providerRepository.findById(id)
+                .orElseThrow(() -> new ProviderNotFoundException("Provider not found with id: " + id));
+
+        // 更新 baseUrl
+        if (request.getBaseUrl() != null && !request.getBaseUrl().isEmpty()) {
+            provider.setBaseUrl(request.getBaseUrl());
+        }
+
+        // 更新 apiKey（如果提供则重新加密）
+        if (request.getApiKey() != null && !request.getApiKey().isEmpty()) {
+            String encryptedKey = CryptoUtil.encrypt(request.getApiKey());
+            provider.setApiKeyEncrypted(encryptedKey);
+        }
+
+        provider.setUpdatedAt(LocalDateTime.now());
+        provider = providerRepository.save(provider);
+
+        log.info("Provider updated successfully: id={}", id);
+        return toResponse(provider);
+    }
+
+    /**
      * 更新提供商启用状态
      */
     @Transactional

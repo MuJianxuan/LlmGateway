@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { getProviders, createProvider, deleteProvider, toggleProvider, testProviderConnection } from '../services/providerService'
-import type { Provider, CreateProviderDto } from '../types'
+import { getProviders, createProvider, deleteProvider, toggleProvider, testProviderConnection, updateProvider } from '../services/providerService'
+import type { Provider, CreateProviderDto, UpdateProviderDto } from './../types'
 
 /**
  * 获取所有提供商
@@ -72,6 +72,21 @@ export const useToggleProvider = () => {
 export const useTestProvider = () => {
   return useMutation({
     mutationFn: (id: number) => testProviderConnection(id),
+  })
+}
+
+/**
+ * 更新提供商
+ */
+export const useUpdateProvider = () => {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ id, data }: { id: number; data: UpdateProviderDto }) =>
+      updateProvider(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['providers'] })
+    },
   })
 }
 

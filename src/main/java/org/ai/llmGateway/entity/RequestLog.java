@@ -95,8 +95,17 @@ public class RequestLog {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    /**
+     * 是否为流式请求
+     */
+    @Column(name = "is_streaming", nullable = false, columnDefinition = "BOOLEAN DEFAULT FALSE")
+    private Boolean isStreaming = false;
+
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
+        if (isStreaming == null) {
+            isStreaming = false;
+        }
     }
 }

@@ -13,6 +13,7 @@ import org.ai.llmGateway.exception.RateLimitExceededException;
 import org.ai.llmGateway.service.*;
 import org.ai.llmGateway.service.LlmProviderService.LlmResponse;
 import org.ai.llmGateway.util.CryptoUtil;
+import org.ai.llmGateway.util.StreamLogCollector;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -41,6 +42,7 @@ public class UnifiedApiController {
     private final MonitorService monitorService;
     private final LlmProviderService llmProviderService;
     private final ObjectMapper objectMapper;
+    private final StreamLogCollector streamLogCollector;
 
     /**
      * POST /v1/chat/completions - OpenAI Chat Completions协议
@@ -110,6 +112,23 @@ public class UnifiedApiController {
         // 创建SSE发射器，设置超时时间为30分钟
         SseEmitter emitter = new SseEmitter(30 * 60 * 1000L);
 
+        // 创建流式日志收集器
+        StreamLogCollector collector = new StreamLogCollector(objectMapper);
+
+        // 创建初始日志记录
+        RequestLog logEntry = new RequestLog();
+        logEntry.setApiKeyId(apiKey.getId());
+        logEntry.setChannelId(channel.getId());
+        logEntry.setRequestHash(CryptoUtil.sha256Hash(requestBody.toString()));
+        logEntry.setProtocolType(protocol);
+        logEntry.setRequestBody(requestBody.toString());
+        logEntry.setStatusCode(200); // 初始设置为成功，失败时会在onError中更新
+        logEntry.setLatencyMs(0L); // 流式请求延迟在流结束时计算
+        logEntry.setIsStreaming(true);
+        logEntry.setCreatedAt(java.time.LocalDateTime.now());
+
+        long startTime = System.currentTimeMillis();
+
         // 异步处理流式请求
         Flux<String> stream = llmProviderService.callLlmStream(channel, provider, requestBody, protocol);
 
@@ -117,6 +136,9 @@ public class UnifiedApiController {
         stream.subscribe(
             chunk -> {
                 try {
+                    // 收集响应数据
+                    collector.appendChunk(chunk);
+
                     // 分割SSE事件（每个事件以"data: "开头，以"\n\n"结尾）
                     String[] events = chunk.split("(?=data: )");
                     for (String event : events) {
@@ -132,6 +154,14 @@ public class UnifiedApiController {
             },
             error -> {
                 log.error("[{}] Stream error", requestId, error);
+                
+                // 更新日志记录错误信息
+                logEntry.setStatusCode(500);
+                logEntry.setErrorMessage(error.getMessage());
+                logEntry.setLatencyMs(System.currentTimeMillis() - startTime);
+                logEntry.setResponseBody(collector.getFullResponse());
+                monitorService.logRequest(logEntry);
+                
                 try {
                     emitter.send(SseEmitter.event()
                         .data(createStreamError(protocol, error.getMessage()))
@@ -143,6 +173,17 @@ public class UnifiedApiController {
             },
             () -> {
                 log.info("[{}] Stream completed", requestId);
+                
+                // 流成功完成，更新并保存日志
+                logEntry.setStatusCode(200);
+                logEntry.setLatencyMs(System.currentTimeMillis() - startTime);
+                logEntry.setResponseBody(collector.getFullResponse());
+                logEntry.setTokenCount(collector.extractTokenCount());
+                monitorService.logRequest(logEntry);
+                
+                log.debug("[{}] Stream logged: chunks={}, responseLength={}, tokenCount={}",
+                    requestId, collector.getChunkCount(), collector.getFullResponse().length(), logEntry.getTokenCount());
+                
                 emitter.complete();
             }
         );
@@ -173,6 +214,8 @@ public class UnifiedApiController {
             log.error("[{}] LLM call failed: {}", requestId, llmResponse.getError());
             logEntry.setStatusCode(llmResponse.getStatusCode());
             logEntry.setErrorMessage(llmResponse.getError());
+            // 保存响应体用于调试（即使失败也记录响应内容）
+            logEntry.setResponseBody(truncateResponse(llmResponse.getResponse()));
             monitorService.logRequest(logEntry);
             return ResponseEntity.status(llmResponse.getStatusCode())
                     .body(createErrorResponse("api_error", llmResponse.getError()));
@@ -181,6 +224,8 @@ public class UnifiedApiController {
         long endTime = System.currentTimeMillis();
         logEntry.setLatencyMs(endTime - startTime);
         logEntry.setTokenCount(llmResponse.getTokenCount());
+        // 保存响应体用于审计和调试
+        logEntry.setResponseBody(truncateResponse(llmResponse.getResponse()));
 
         // 异步记录日志
         monitorService.logRequest(logEntry);
@@ -327,5 +372,23 @@ public class UnifiedApiController {
         error.put("message", message);
         
         return error;
+    }
+
+    /**
+     * 截断响应内容以避免数据库存储过大
+     * 限制为1MB，与数据库TEXT字段匹配
+     */
+    private static final int MAX_RESPONSE_SIZE = 1024 * 1024; // 1MB
+
+    private String truncateResponse(String response) {
+        if (response == null) {
+            return null;
+        }
+        if (response.length() <= MAX_RESPONSE_SIZE) {
+            return response;
+        }
+        log.warn("Response size {} exceeds limit {}, truncating", 
+                response.length(), MAX_RESPONSE_SIZE);
+        return response.substring(0, MAX_RESPONSE_SIZE);
     }
 }
