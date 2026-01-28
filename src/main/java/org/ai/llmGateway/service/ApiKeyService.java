@@ -141,7 +141,12 @@ public class ApiKeyService {
      * 从Authorization头中提取并验证API密钥
      */
     public ApiKey authenticate(String authHeader) {
+        // 记录认证请求（脱敏authHeader）
+        String maskedAuth = authHeader != null ? authHeader.substring(0, Math.min(20, authHeader.length())) : "NULL";
+        log.info("[AUTH] Authentication request: authHeader={}", maskedAuth);
+        
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            log.warn("[AUTH] Authentication FAILED: Missing or invalid Authorization header");
             throw new UnauthorizedException("Missing or invalid Authorization header");
         }
 
@@ -151,8 +156,12 @@ public class ApiKeyService {
         ApiKey validatedKey = validateApiKey(keyHash);
 
         if (validatedKey == null) {
+            log.error("[AUTH] Authentication FAILED: Invalid API key (hash not found)");
             throw new UnauthorizedException("Invalid API key");
         }
+        
+        log.info("[AUTH] Authentication SUCCESS: apiKeyId={}, name={}, enabled={}", 
+            validatedKey.getId(), validatedKey.getName(), validatedKey.getEnabled());
 
         return validatedKey;
     }

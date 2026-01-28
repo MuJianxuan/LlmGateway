@@ -41,10 +41,25 @@ public class MonitorService {
     @Transactional
     public void logRequest(RequestLog requestLog) {
         try {
-            requestLogRepository.save(requestLog);
-            log.debug("Request logged: id={}, statusCode={}", requestLog.getId(), requestLog.getStatusCode());
+            log.info("[ASYNC LOG] Saving request log: apiKeyId={}, channel={}, status={}, latency={}ms, isStreaming={}", 
+                requestLog.getApiKeyId(), 
+                requestLog.getChannelId(),
+                requestLog.getStatusCode(),
+                requestLog.getLatencyMs(),
+                requestLog.getIsStreaming());
+            
+            RequestLog saved = requestLogRepository.save(requestLog);
+            
+            log.info("[ASYNC LOG] Request log SAVED SUCCESSFULLY: id={}, createdAt={}", 
+                saved.getId(), saved.getCreatedAt());
+                
         } catch (Exception e) {
-            log.error("Failed to log request", e);
+            log.error("[ASYNC LOG] FAILED to save request log: apiKeyId={}, channel={}, status={}, error={}",
+                requestLog.getApiKeyId(),
+                requestLog.getChannelId(),
+                requestLog.getStatusCode(),
+                e.getMessage(), e);
+            throw e; // 不再吞掉异常，抛出以便上层处理
         }
     }
 

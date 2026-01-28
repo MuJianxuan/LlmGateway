@@ -44,17 +44,22 @@ export interface ApiKey {
 // 请求日志类型
 export interface RequestLog {
   id: number
-  apiKey: string
-  model: string
-  channel: string
-  provider: string
+  apiKeyId: number
+  apiKeyName: string
+  channelId: number
+  channelName: string
+  protocolType: 'openai' | 'anthropic'
   statusCode: number
-  latency: number
-  promptTokens: number
-  completionTokens: number
-  totalTokens: number
-  estimatedCost: number
-  timestamp: string
+  latencyMs: number
+  tokenCount: number
+  isStreaming: boolean
+  errorMessage?: string
+  createdAt: string
+}
+
+export interface RequestLogDetail extends RequestLog {
+  requestBody: string
+  responseBody: string
 }
 
 // 统计数据类型
@@ -129,8 +134,9 @@ export interface LogFilters {
   startTime?: string
   endTime?: string
   statusCode?: number
-  model?: string
-  channel?: string
+  protocolType?: string
+  channelId?: number
+  apiKeyId?: number
   page?: number
   size?: number
 }

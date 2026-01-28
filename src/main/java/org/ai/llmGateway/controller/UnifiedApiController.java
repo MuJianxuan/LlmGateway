@@ -56,7 +56,11 @@ public class UnifiedApiController {
         long startTime = System.currentTimeMillis();
         String requestId = UUID.randomUUID().toString();
 
-        log.info("[{}] OpenAI chat completions request", requestId);
+        // 记录请求基础信息
+        String maskedAuthHeader = authHeader != null ? authHeader.substring(0, Math.min(20, authHeader.length())) + "..." : "NULL";
+        log.info("[{}] ========== Request Started ==========", requestId);
+        log.info("[{}] AuthHeader: {}", requestId, maskedAuthHeader);
+        log.info("[{}] RequestBody: {}", requestId, requestBody);
 
         // 认证
         ApiKey apiKey = authenticate(authHeader);
@@ -109,6 +113,9 @@ public class UnifiedApiController {
      */
     private SseEmitter handleStreamRequest(Channel channel, Provider provider, JsonNode requestBody,
                                            ApiKey apiKey, String requestId, String protocol) {
+        log.info("[{}] Calling LLM Stream: channelId={}, protocol={}, isStream=true", 
+            channel.getId(), protocol);
+
         // 创建SSE发射器，设置超时时间为30分钟
         SseEmitter emitter = new SseEmitter(30 * 60 * 1000L);
 
@@ -196,6 +203,9 @@ public class UnifiedApiController {
      */
     private ResponseEntity<?> handleNonStreamRequest(Channel channel, Provider provider, JsonNode requestBody,
                                                      ApiKey apiKey, String requestId, String protocol, long startTime) {
+        log.info("[{}] Calling LLM: channelId={}, protocol={}, isStream=false", 
+            channel.getId(), protocol);
+
         // 记录请求日志
         RequestLog logEntry = new RequestLog();
         logEntry.setApiKeyId(apiKey.getId());

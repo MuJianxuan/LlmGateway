@@ -25,6 +25,7 @@ public class RequestLogResponse {
     private Integer statusCode;
     private Long latencyMs;
     private Integer tokenCount;
+    private Boolean isStreaming;  // 流式/非流式标识
     private String errorMessage;
     private LocalDateTime createdAt;
 }
