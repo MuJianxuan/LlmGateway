@@ -13,10 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -31,6 +28,186 @@ public class ModelService {
     private final ModelRepository modelRepository;
     private final ProviderRepository providerRepository;
     private final LlmProviderService llmProviderService;
+
+    /**
+     * 获取提供商的可用模型列表（含同步状态）
+     * 用于同步选择弹窗显示
+     */
+    public ProviderModelsResponse getProviderModels(Long providerId) {
+        Provider provider = providerRepository.findById(providerId)
+            .orElseThrow(() -> new ProviderNotFoundException("Provider not found with id: " + providerId));
+
+        log.info("Fetching available models for provider: {}", provider.getName());
+
+        try {
+            // 1. 调用提供商API获取模型列表
+            List<ProviderModel> providerModels = llmProviderService.fetchModels(provider);
+
+            // 2. 查询数据库中已同步的模型
+            List<Model> syncedModels = modelRepository.findByProviderId(providerId);
+            Map<String, Model> syncedModelMap = syncedModels.stream()
+                .collect(Collectors.toMap(Model::getModelId, Function.identity()));
+
+            // 3. 合并数据，标记同步状态
+            List<ModelSelectionItem> items = providerModels.stream()
+                .map(pm -> {
+                    Model synced = syncedModelMap.get(pm.getId());
+                    return ModelSelectionItem.builder()
+                        .modelId(pm.getId())
+                        .displayName(pm.getDisplayName())
+                        .contextLength(pm.getContextLength())
+                        .synced(synced != null)
+                        .enabled(synced != null ? synced.getEnabled() : null)
+                        .lastSyncedAt(synced != null ? synced.getLastSyncedAt() : null)
+                        .build();
+                })
+                .sorted(Comparator.comparing(ModelSelectionItem::getModelId))
+                .collect(Collectors.toList());
+
+            log.info("Retrieved {} models for provider: {} (synced: {})",
+                    items.size(), provider.getName(),
+                    items.stream().filter(ModelSelectionItem::getSynced).count());
+
+            return ProviderModelsResponse.builder()
+                .providerId(providerId)
+                .providerName(provider.getName())
+                .availableModels(items)
+                .build();
+
+        } catch (Exception e) {
+            log.error("Failed to fetch models for provider: {}", provider.getName(), e);
+            throw new RuntimeException("Failed to fetch models from provider: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 选择性同步模型（白名单删除模式）
+     * - 选中的模型：更新或插入到数据库
+     * - 未选中的模型：从数据库中删除
+     */
+    @Transactional
+    public SyncModelsResponse syncSelectedModels(Long providerId, List<String> selectedModelIds) {
+        Provider provider = providerRepository.findById(providerId)
+            .orElseThrow(() -> new ProviderNotFoundException("Provider not found with id: " + providerId));
+
+        log.info("Starting selective sync for provider: {} (selected models: {})",
+                provider.getName(), selectedModelIds.size());
+
+        try {
+            // 1. 获取提供商API的完整模型列表
+            List<ProviderModel> allProviderModels = llmProviderService.fetchModels(provider);
+            Map<String, ProviderModel> providerModelMap = allProviderModels.stream()
+                .collect(Collectors.toMap(ProviderModel::getId, Function.identity()));
+
+            // 2. 查询现有模型
+            List<Model> existingModels = modelRepository.findByProviderId(providerId);
+            Map<String, Model> existingModelMap = existingModels.stream()
+                .collect(Collectors.toMap(Model::getModelId, Function.identity()));
+
+            // 3. 准备批量操作列表
+            List<Model> modelsToUpdate = new ArrayList<>();
+            List<Model> modelsToInsert = new ArrayList<>();
+            List<Model> modelsToDelete = new ArrayList<>();
+
+            Set<String> selectedSet = new HashSet<>(selectedModelIds);
+
+            // 4. 处理选中的模型（更新或插入）
+            for (String modelId : selectedModelIds) {
+                ProviderModel pm = providerModelMap.get(modelId);
+                if (pm == null) {
+                    log.warn("Selected model not found in provider API: {}", modelId);
+                    continue;
+                }
+
+                Model existing = existingModelMap.get(modelId);
+
+                if (existing != null) {
+                    // 模型已存在，更新元数据，保留enabled状态
+                    existing.setDisplayName(pm.getDisplayName());
+                    existing.setContextLength(pm.getContextLength());
+                    existing.setDescription(pm.getDescription());
+                    existing.setLastSyncedAt(LocalDateTime.now());
+                    modelsToUpdate.add(existing);
+                    log.debug("Updating existing model: {} (enabled={})", modelId, existing.getEnabled());
+                } else {
+                    // 新模型，插入并启用
+                    Model newModel = Model.builder()
+                        .providerId(providerId)
+                        .providerName(provider.getName())
+                        .modelId(pm.getId())
+                        .displayName(pm.getDisplayName())
+                        .contextLength(pm.getContextLength())
+                        .description(pm.getDescription())
+                        .enabled(true)
+                        .lastSyncedAt(LocalDateTime.now())
+                        .build();
+                    modelsToInsert.add(newModel);
+                    log.debug("Inserting new model: {}", modelId);
+                }
+            }
+
+            // 5. 找出需要删除的模型（存在于数据库但未在选中列表中）
+            modelsToDelete = existingModels.stream()
+                .filter(m -> !selectedSet.contains(m.getModelId()))
+                .collect(Collectors.toList());
+
+            if (!modelsToDelete.isEmpty()) {
+                log.info("Found {} models to delete for provider: {}",
+                        modelsToDelete.size(), provider.getName());
+            }
+
+            // 6. 执行批量操作
+            if (!modelsToUpdate.isEmpty()) {
+                modelRepository.saveAll(modelsToUpdate);
+                log.info("Updated {} models for provider: {}",
+                        modelsToUpdate.size(), provider.getName());
+            }
+
+            if (!modelsToInsert.isEmpty()) {
+                modelRepository.saveAll(modelsToInsert);
+                log.info("Inserted {} new models for provider: {}",
+                        modelsToInsert.size(), provider.getName());
+            }
+
+            if (!modelsToDelete.isEmpty()) {
+                modelRepository.deleteAll(modelsToDelete);
+                log.info("Deleted {} models for provider: {}",
+                        modelsToDelete.size(), provider.getName());
+            }
+
+            int totalProcessed = modelsToUpdate.size() + modelsToInsert.size();
+
+            log.info("Successfully synced selected models for provider: {} - total: {}, updated: {}, inserted: {}, deleted: {}",
+                    provider.getName(), selectedModelIds.size(), modelsToUpdate.size(),
+                    modelsToInsert.size(), modelsToDelete.size());
+
+            return SyncModelsResponse.builder()
+                .providerId(providerId)
+                .providerName(provider.getName())
+                .totalModels(selectedModelIds.size())
+                .syncedModels(totalProcessed)
+                .failedModels(0)
+                .deletedModels(modelsToDelete.size())
+                .syncedAt(LocalDateTime.now())
+                .success(true)
+                .build();
+
+        } catch (Exception e) {
+            log.error("Failed to sync selected models for provider: {}", provider.getName(), e);
+
+            return SyncModelsResponse.builder()
+                .providerId(providerId)
+                .providerName(provider.getName())
+                .totalModels(0)
+                .syncedModels(0)
+                .failedModels(0)
+                .deletedModels(0)
+                .syncedAt(LocalDateTime.now())
+                .errorMessage(e.getMessage())
+                .success(false)
+                .build();
+        }
+    }
 
     /**
      * 从提供商API同步模型列表（增量同步）

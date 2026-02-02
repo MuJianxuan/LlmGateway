@@ -2,9 +2,9 @@ import React, { useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
-import { useProviders, useCreateProvider, useDeleteProvider, useToggleProvider, useTestProvider, useUpdateProvider } from '../hooks/useProviders'
-import { useSyncModels } from '../hooks/useModels'
+import { useProviders, useCreateProvider, useDeleteProvider, useToggleProvider, useTestProvider, useUpdateProvider, useSyncSelectedModels } from '../hooks/useProviders'
 import type { Provider, CreateProviderDto, UpdateProviderDto } from '../types'
+import ModelSelectionDialog from '../components/ModelSelectionDialog'
 import { Plus, Trash2, Power, CheckCircle, XCircle, Loader2, Globe, TestTube, RefreshCw, Edit } from 'lucide-react'
 
 const Providers: React.FC = () => {
@@ -14,11 +14,13 @@ const Providers: React.FC = () => {
   const toggleProviderMutation = useToggleProvider()
   const testProviderMutation = useTestProvider()
   const updateProviderMutation = useUpdateProvider()
-  const syncModelsMutation = useSyncModels()
+  const syncModelsMutation = useSyncSelectedModels()
 
   const [showForm, setShowForm] = useState(false)
   const [testingProvider, setTestingProvider] = useState<number | null>(null)
   const [editingProvider, setEditingProvider] = useState<Provider | null>(null)
+  const [syncingProvider, setSyncingProvider] = useState<Provider | null>(null)
+  const [showModelDialog, setShowModelDialog] = useState(false)
   const [editFormData, setEditFormData] = useState<UpdateProviderDto>({
     baseUrl: '',
     apiKey: ''
@@ -96,6 +98,27 @@ const Providers: React.FC = () => {
   const cancelEdit = () => {
     setEditingProvider(null)
     setEditFormData({ baseUrl: '', apiKey: '' })
+  }
+
+  const handleSyncClick = (provider: Provider) => {
+    setSyncingProvider(provider)
+    setShowModelDialog(true)
+  }
+
+  const handleSyncSubmit = async (selectedModelIds: string[]) => {
+    if (syncingProvider) {
+      await syncModelsMutation.mutateAsync({
+        providerId: syncingProvider.id,
+        selectedModelIds
+      })
+      setShowModelDialog(false)
+      setSyncingProvider(null)
+    }
+  }
+
+  const handleCloseDialog = () => {
+    setShowModelDialog(false)
+    setSyncingProvider(null)
   }
 
   if (isLoading) {
@@ -339,12 +362,12 @@ const Providers: React.FC = () => {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => syncModelsMutation.mutate(provider.id)}
+                        onClick={() => handleSyncClick(provider)}
                         disabled={syncModelsMutation.isPending}
                         className="cursor-pointer"
                         title="同步模型"
                       >
-                        {syncModelsMutation.isPending ? (
+                        {syncModelsMutation.isPending && syncingProvider?.id === provider.id ? (
                           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                         ) : (
                           <RefreshCw className="mr-2 h-4 w-4" />
@@ -387,6 +410,17 @@ const Providers: React.FC = () => {
             </Card>
           )}
         </div>
+
+        {/* 模型选择对话框 */}
+        {syncingProvider && (
+          <ModelSelectionDialog
+            provider={syncingProvider}
+            open={showModelDialog}
+            onClose={handleCloseDialog}
+            onSubmit={handleSyncSubmit}
+            isSyncing={syncModelsMutation.isPending}
+          />
+        )}
       </div>
   )
 }

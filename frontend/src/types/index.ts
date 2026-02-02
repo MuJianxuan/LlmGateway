@@ -67,6 +67,7 @@ export interface Statistics {
   totalRequests: number
   yesterdayRequests: number
   requestChangePercent: number
+  requestsChange?: number  // 请求变化量
   successRate: number
   yesterdaySuccessRate: number
   successRateChangePercent: number
@@ -76,6 +77,7 @@ export interface Statistics {
   estimatedCost: number
   yesterdayCost: number
   costChangePercent: number
+  costChange?: number  // 成本变化量
 }
 
 // 创建提供商DTO
@@ -129,6 +131,14 @@ export interface RevealApiKeyResponse {
   updatedAt: string
 }
 
+// 测试连接响应
+export interface TestConnectionResponse {
+  success: boolean
+  message: string
+  latencyMs: number
+  error?: string
+}
+
 // 日志筛选参数
 export interface LogFilters {
   startTime?: string
@@ -139,6 +149,17 @@ export interface LogFilters {
   apiKeyId?: number
   page?: number
   size?: number
+}
+
+// 日志分页响应
+export interface LogPageResponse {
+  content: RequestLog[]
+  totalElements: number
+  totalPages: number
+  size: number
+  number: number
+  first: boolean
+  last: boolean
 }
 
 // 模型类型
@@ -184,3 +205,26 @@ export interface BatchSyncResponse {
   completedAt: string
   results: SyncModelsResponse[]
 }
+
+// 模型选择项（用于同步选择弹窗）
+export interface ModelSelectionItem {
+  modelId: string
+  displayName: string
+  contextLength: number | null
+  synced: boolean
+  enabled: boolean | null
+  lastSyncedAt: string | null
+}
+
+// 提供商模型列表响应（含同步状态）
+export interface ProviderModelsResponse {
+  providerId: number
+  providerName: string
+  availableModels: ModelSelectionItem[]
+}
+
+// 选择性同步模型请求
+export interface SyncSelectedModelsRequest {
+  selectedModelIds: string[]
+}
+

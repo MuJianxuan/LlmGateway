@@ -2,17 +2,15 @@ import React, { useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
-import { useModelsByProvider, useSyncModels, useSyncAllModels, useToggleModel } from '../hooks/useModels'
+import { useModelsByProvider, useToggleModel } from '../hooks/useModels'
 import { formatNumber, formatRelativeTime } from '../utils/format'
-import { RefreshCw, CheckCircle, XCircle, Loader2, Search, ChevronDown, ChevronRight } from 'lucide-react'
+import { CheckCircle, XCircle, Loader2, Search, ChevronDown, ChevronRight } from 'lucide-react'
 import type { ModelsByProvider } from '../types'
 
 const Models: React.FC = () => {
   const { data: modelsByProvider, isLoading, error } = useModelsByProvider()
-  const syncMutation = useSyncModels()
-  const syncAllMutation = useSyncAllModels()
   const toggleMutation = useToggleModel()
-  
+
   const [searchQuery, setSearchQuery] = useState('')
   const [collapsedProviders, setCollapsedProviders] = useState<Set<number>>(new Set())
 
@@ -61,7 +59,7 @@ const Models: React.FC = () => {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="font-heading text-3xl font-bold text-slate-900">模型管理</h1>
-            <p className="mt-2 text-slate-600">从提供商同步和管理可用模型</p>
+            <p className="mt-2 text-slate-600">查看和管理已同步的模型，同步功能已移至提供商管理页面</p>
           </div>
           <div className="flex gap-2">
             {modelsByProvider && modelsByProvider.length > 0 && (
@@ -73,20 +71,9 @@ const Models: React.FC = () => {
                 {allCollapsed ? '全部展开' : '全部收起'}
               </Button>
             )}
-            <Button
-              onClick={() => syncAllMutation.mutate()}
-              disabled={syncAllMutation.isPending}
-            >
-              {syncAllMutation.isPending ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <RefreshCw className="mr-2 h-4 w-4" />
-              )}
-              同步所有模型
-            </Button>
           </div>
         </div>
-        
+
         {/* 搜索栏 */}
         <Card>
           <CardContent className="p-4">
@@ -131,18 +118,6 @@ const Models: React.FC = () => {
                         ({provider.models.length} 个模型)
                       </span>
                     </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => syncMutation.mutate(provider.providerId)}
-                      disabled={syncMutation.isPending}
-                    >
-                      {syncMutation.isPending ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <RefreshCw className="h-4 w-4" />
-                      )}
-                    </Button>
                   </div>
                 </CardHeader>
                 {!collapsedProviders.has(provider.providerId) && (
@@ -203,11 +178,11 @@ const Models: React.FC = () => {
               </Card>
             ))}
           </div>
-        ) : (
+          ) : (
           <Card>
             <CardContent className="p-12 text-center">
               <p className="text-slate-600">
-                {searchQuery ? '未找到匹配的模型' : '未找到模型，请先同步提供商的模型列表'}
+                {searchQuery ? '未找到匹配的模型' : '未找到模型，请先在提供商管理页面同步模型列表'}
               </p>
             </CardContent>
           </Card>

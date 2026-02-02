@@ -108,7 +108,7 @@ const Channels: React.FC = () => {
                               禁用
                             </span>
                           )}
-                          {channel.healthy ? (
+                          {channel.healthStatus === 'healthy' ? (
                             <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700">
                               健康
                             </span>

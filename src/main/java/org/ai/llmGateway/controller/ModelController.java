@@ -23,29 +23,6 @@ public class ModelController {
     private final ModelService modelService;
 
     /**
-     * 同步指定提供商的模型列表
-     * POST /admin/api/models/sync/{providerId}
-     */
-    @PostMapping("/sync/{providerId}")
-    public ResponseEntity<SyncModelsResponse> syncModels(
-            @PathVariable Long providerId) {
-        log.info("Syncing models for provider: {}", providerId);
-        SyncModelsResponse response = modelService.syncModelsFromProvider(providerId);
-        return ResponseEntity.ok(response);
-    }
-
-    /**
-     * 批量同步所有提供商
-     * POST /admin/api/models/sync/all
-     */
-    @PostMapping("/sync/all")
-    public ResponseEntity<BatchSyncResponse> syncAllModels() {
-        log.info("Syncing all providers");
-        BatchSyncResponse response = modelService.syncAllProviders();
-        return ResponseEntity.ok(response);
-    }
-
-    /**
      * 获取指定提供商的模型列表
      * GET /admin/api/models/provider/{providerId}
      */

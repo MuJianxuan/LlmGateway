@@ -3,6 +3,7 @@ package org.ai.llmGateway.controller;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.ai.llmGateway.dto.*;
+import org.ai.llmGateway.service.ModelService;
 import org.ai.llmGateway.service.ProviderService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -21,6 +22,7 @@ import java.util.List;
 public class ProviderController {
 
     private final ProviderService providerService;
+    private final ModelService modelService;
 
     @GetMapping
     public ResponseEntity<List<ProviderResponse>> getAllProviders() {
@@ -73,5 +75,29 @@ public class ProviderController {
         log.info("Updating provider: id={}", id);
         ProviderResponse provider = providerService.updateProvider(id, request);
         return ResponseEntity.ok(provider);
+    }
+
+    /**
+     * 获取提供商的可用模型列表（含同步状态）
+     * GET /admin/api/providers/{id}/models
+     */
+    @GetMapping("/{id}/models")
+    public ResponseEntity<ProviderModelsResponse> getProviderModels(@PathVariable Long id) {
+        log.info("Getting available models for provider: id={}", id);
+        ProviderModelsResponse response = modelService.getProviderModels(id);
+        return ResponseEntity.ok(response);
+    }
+
+    /**
+     * 选择性同步模型
+     * POST /admin/api/providers/{id}/sync-models
+     */
+    @PostMapping("/{id}/sync-models")
+    public ResponseEntity<SyncModelsResponse> syncSelectedModels(
+            @PathVariable Long id,
+            @Valid @RequestBody SyncSelectedModelsRequest request) {
+        log.info("Syncing selected models for provider: id={}, count={}", id, request.getSelectedModelIds().size());
+        SyncModelsResponse response = modelService.syncSelectedModels(id, request.getSelectedModelIds());
+        return ResponseEntity.ok(response);
     }
 }

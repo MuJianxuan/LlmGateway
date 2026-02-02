@@ -1,36 +1,5 @@
 import api from './api'
-
-// 提供商类型
-export interface Provider {
-  id: number
-  name: string
-  providerType: 'openai' | 'anthropic'
-  baseUrl: string
-  enabled: boolean
-  createdAt: string
-  updatedAt: string
-}
-
-// 创建提供商DTO
-export interface CreateProviderDto {
-  name: string
-  providerType: 'openai' | 'anthropic'
-  apiKey: string
-  baseUrl: string
-}
-
-// 更新提供商DTO
-export interface UpdateProviderDto {
-  baseUrl?: string
-  apiKey?: string
-}
-
-// 测试连接响应
-export interface TestConnectionResponse {
-  success: boolean
-  message: string
-  latencyMs: number
-}
+import type { ProviderModelsResponse, SyncModelsResponse, Provider, CreateProviderDto, UpdateProviderDto, TestConnectionResponse } from '../types'
 
 /**
  * 获取所有提供商
@@ -82,6 +51,24 @@ export const deleteProvider = async (id: number): Promise<void> => {
 export const toggleProvider = async (id: number, enabled: boolean): Promise<Provider> => {
   const response = await api.patch(`/admin/api/providers/${id}/toggle`, null, {
     params: { enabled }
+  })
+  return response.data
+}
+
+/**
+ * 获取提供商的可用模型列表（含同步状态）
+ */
+export const getProviderModels = async (providerId: number): Promise<ProviderModelsResponse> => {
+  const response = await api.get(`/admin/api/providers/${providerId}/models`)
+  return response.data
+}
+
+/**
+ * 选择性同步模型
+ */
+export const syncSelectedModels = async (providerId: number, selectedModelIds: string[]): Promise<SyncModelsResponse> => {
+  const response = await api.post(`/admin/api/providers/${providerId}/sync-models`, {
+    selectedModelIds
   })
   return response.data
 }
