@@ -1,16 +1,19 @@
 import React, { type ReactNode } from 'react'
-import { Link, useLocation } from 'react-router-dom'
-import { 
-  LayoutDashboard, 
-  Settings, 
-  Key, 
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import {
+  LayoutDashboard,
+  Settings,
+  Key,
   ScrollText,
   Building2,
   Menu,
-  Cpu
+  Cpu,
+  LogOut,
+  User
 } from 'lucide-react'
 import { Button } from '../ui/Button'
 import { cn } from '../../utils/cn'
+import { useAuthStore } from '../../stores/authStore'
 
 interface LayoutProps {
   children: ReactNode
@@ -27,7 +30,14 @@ const navigation = [
 
 const Layout: React.FC<LayoutProps> = ({ children }) => {
   const location = useLocation()
+  const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = React.useState(false)
+  const { user, clearAuth } = useAuthStore()
+
+  const handleLogout = () => {
+    clearAuth()
+    navigate('/login', { replace: true })
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-slate-50">
@@ -141,6 +151,29 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
             <div className="text-sm text-slate-600 hidden sm:block">
               API服务器: <span className="font-medium text-slate-900">运行中</span>
             </div>
+
+            {/* 用户信息 */}
+            {user && (
+              <div className="flex items-center space-x-3 pl-4 border-l border-slate-200">
+                <div className="flex items-center space-x-2">
+                  <div className="h-8 w-8 rounded-full bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center">
+                    <User className="h-4 w-4 text-white" />
+                  </div>
+                  <div className="hidden md:block">
+                    <p className="text-sm font-medium text-slate-900">{user.username}</p>
+                    <p className="text-xs text-slate-500 capitalize">{user.role}</p>
+                  </div>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={handleLogout}
+                  title="退出登录"
+                >
+                  <LogOut className="h-5 w-5" />
+                </Button>
+              </div>
+            )}
           </div>
         </header>
 

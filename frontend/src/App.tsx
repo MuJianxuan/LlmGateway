@@ -1,7 +1,9 @@
 import React from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { ProtectedRoute } from './components/ProtectedRoute'
 import Layout from './components/layout/Layout'
+import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import Channels from './pages/Channels'
 import Keys from './pages/Keys'
@@ -23,12 +25,58 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <Routes>
-          <Route path="/" element={<Layout><Dashboard /></Layout>} />
-          <Route path="/providers" element={<Layout><Providers /></Layout>} />
-          <Route path="/models" element={<Layout><Models /></Layout>} />
-          <Route path="/channels" element={<Layout><Channels /></Layout>} />
-          <Route path="/keys" element={<Layout><Keys /></Layout>} />
-          <Route path="/logs" element={<Layout><Logs /></Layout>} />
+          {/* 公开路由 - 登录页 */}
+          <Route path="/login" element={<Login />} />
+
+          {/* 受保护路由 */}
+          <Route
+            path="/"
+            element={
+              <ProtectedRoute>
+                <Layout><Dashboard /></Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/providers"
+            element={
+              <ProtectedRoute>
+                <Layout><Providers /></Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/models"
+            element={
+              <ProtectedRoute>
+                <Layout><Models /></Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/channels"
+            element={
+              <ProtectedRoute>
+                <Layout><Channels /></Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/keys"
+            element={
+              <ProtectedRoute>
+                <Layout><Keys /></Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/logs"
+            element={
+              <ProtectedRoute>
+                <Layout><Logs /></Layout>
+              </ProtectedRoute>
+            }
+          />
         </Routes>
       </BrowserRouter>
     </QueryClientProvider>

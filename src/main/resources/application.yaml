@@ -41,6 +41,15 @@ spring:
 server:
   port: 8080
 
+# JWT配置
+jwt:
+  # JWT签名密钥（生产环境请修改）
+  secret: ${JWT_SECRET:LLM-Gateway-Secret-Key-2025-Change-In-Production}
+  # Token过期时间（默认72小时，单位：毫秒）
+  expiration: ${JWT_EXPIRATION:259200000}
+  # 记住我功能的过期时间（默认30天，单位：毫秒）
+  remember-me-expiration: ${JWT_REMEMBER_ME_EXPIRATION:2592000000}
+
 # 日志配置
 logging:
   level:

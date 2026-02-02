@@ -8,6 +8,12 @@ export const API_ENDPOINTS = {
   messages: '/v1/messages',
   models: '/v1/models',
   
+  // 认证API
+  login: '/auth/login',
+  logout: '/auth/logout',
+  me: '/auth/me',
+  loginLogs: '/auth/login-logs',
+
   // 管理API
   providers: '/admin/api/providers',
   channels: '/admin/api/channels',
