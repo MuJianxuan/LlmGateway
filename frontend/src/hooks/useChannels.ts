@@ -40,7 +40,7 @@ export const useUpdateChannel = () => {
   const queryClient = useQueryClient()
   
   return useMutation({
-    mutationFn: ({ id, data }: { id: number; data: Partial<CreateChannelDto> }) =>
+    mutationFn: ({ id, data }: { id: number; data: CreateChannelDto }) =>
       updateChannel(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: CHANNELS_QUERY_KEY })

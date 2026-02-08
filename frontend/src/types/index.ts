@@ -100,10 +100,10 @@ export interface CreateChannelDto {
   providerId: number
   modelAlias: string
   modelName: string
-  weight?: number
-  timeoutMs?: number
-  maxRetries?: number
-  rateLimitRpm?: number
+  weight: number
+  timeoutMs: number
+  maxRetries: number
+  rateLimitRpm: number
 }
 
 // 创建API密钥DTO

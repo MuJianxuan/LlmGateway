@@ -20,7 +20,7 @@ export const createChannel = async (data: CreateChannelDto): Promise<Channel> =>
 }
 
 // 更新渠道
-export const updateChannel = async (id: number, data: Partial<CreateChannelDto>): Promise<Channel> => {
+export const updateChannel = async (id: number, data: CreateChannelDto): Promise<Channel> => {
   const response = await api.put(`/admin/api/channels/${id}`, data)
   return response.data
 }

@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
-import { useChannels, useCreateChannel, useDeleteChannel, useToggleChannel, useProviders } from '../hooks/useChannels'
+import { useChannels, useCreateChannel, useUpdateChannel, useDeleteChannel, useToggleChannel, useProviders } from '../hooks/useChannels'
 import { useModels } from '../hooks/useModels'
 import type { Channel, CreateChannelDto } from '../types'
 import { Plus, Pencil, Trash2, Power, CheckCircle, XCircle, Loader2, Copy, Check } from 'lucide-react'
@@ -15,8 +15,10 @@ const Channels: React.FC = () => {
   const deleteChannelMutation = useDeleteChannel()
   const toggleChannelMutation = useToggleChannel()
   const createChannelMutation = useCreateChannel()
+  const updateChannelMutation = useUpdateChannel()
 
   const [showForm, setShowForm] = useState(false)
+  const [editingChannel, setEditingChannel] = useState<Channel | null>(null)
   const [copiedField, setCopiedField] = useState<string | null>(null)
   const [formData, setFormData] = useState<CreateChannelDto>({
     name: '',
@@ -36,21 +38,55 @@ const Channels: React.FC = () => {
       return
     }
     try {
-      await createChannelMutation.mutateAsync(formData)
+      if (editingChannel) {
+        // 编辑模式
+        await updateChannelMutation.mutateAsync({ id: editingChannel.id, data: formData })
+      } else {
+        // 创建模式
+        await createChannelMutation.mutateAsync(formData)
+      }
       setShowForm(false)
-      setFormData({
-        name: '',
-        providerId: 0,
-        modelAlias: '',
-        modelName: '',
-        weight: 10,
-        timeoutMs: 30000,
-        maxRetries: 3,
-        rateLimitRpm: 500
-      })
+      setEditingChannel(null)
+      resetFormData()
     } catch (error) {
-      console.error('创建渠道失败:', error)
+      console.error(editingChannel ? '更新渠道失败:' : '创建渠道失败:', error)
     }
+  }
+
+  const resetFormData = () => {
+    setFormData({
+      name: '',
+      providerId: 0,
+      modelAlias: '',
+      modelName: '',
+      weight: 10,
+      timeoutMs: 30000,
+      maxRetries: 3,
+      rateLimitRpm: 500
+    })
+    setSelectedProvider(undefined)
+  }
+
+  const handleEdit = (channel: Channel) => {
+    setEditingChannel(channel)
+    setFormData({
+      name: channel.name,
+      providerId: channel.providerId,
+      modelAlias: channel.modelAlias,
+      modelName: channel.modelName,
+      weight: channel.weight,
+      timeoutMs: channel.timeoutMs || 30000,
+      maxRetries: channel.maxRetries || 3,
+      rateLimitRpm: channel.rateLimitRpm || 500
+    })
+    setSelectedProvider(channel.providerId)
+    setShowForm(true)
+  }
+
+  const handleCloseForm = () => {
+    setShowForm(false)
+    setEditingChannel(null)
+    resetFormData()
   }
 
   const handleDelete = (id: number) => {
@@ -188,6 +224,7 @@ const Channels: React.FC = () => {
                       <Button
                         variant="outline"
                         size="icon"
+                        onClick={() => handleEdit(channel)}
                         className="cursor-pointer"
                         title="编辑"
                       >
@@ -221,12 +258,12 @@ const Channels: React.FC = () => {
           )}
         </div>
 
-        {/* 创建渠道表单 */}
+        {/* 创建/编辑渠道表单 */}
         {showForm && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
             <Card className="w-full max-w-md">
               <CardHeader>
-                <CardTitle>创建新渠道</CardTitle>
+                <CardTitle>{editingChannel ? '编辑渠道' : '创建新渠道'}</CardTitle>
               </CardHeader>
               <CardContent>
                 <form onSubmit={handleSubmit} className="space-y-4">
@@ -255,7 +292,8 @@ const Channels: React.FC = () => {
                         setFormData({ ...formData, providerId })
                         setSelectedProvider(providerId)
                       }}
-                      className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                      disabled={!!editingChannel}
+                      className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 disabled:bg-slate-100 disabled:cursor-not-allowed"
                       required
                     >
                       <option value="0">请选择提供商</option>
@@ -265,6 +303,9 @@ const Channels: React.FC = () => {
                         </option>
                       ))}
                     </select>
+                    {editingChannel && (
+                      <p className="mt-1 text-xs text-slate-500">编辑模式下不允许修改提供商</p>
+                    )}
                   </div>
 
                   <div>
@@ -386,20 +427,20 @@ const Channels: React.FC = () => {
                     <Button
                       type="button"
                       variant="outline"
-                      onClick={() => setShowForm(false)}
+                      onClick={handleCloseForm}
                       className="cursor-pointer"
                     >
                       取消
                     </Button>
                     <Button
                       type="submit"
-                      disabled={createChannelMutation.isPending}
+                      disabled={createChannelMutation.isPending || updateChannelMutation.isPending}
                       className="cursor-pointer"
                     >
-                      {createChannelMutation.isPending ? (
+                      {(createChannelMutation.isPending || updateChannelMutation.isPending) ? (
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                       ) : null}
-                      创建
+                      {editingChannel ? '保存' : '创建'}
                     </Button>
                   </div>
                 </form>
