@@ -28,6 +28,9 @@ public class JwtService {
     @Value("${jwt.remember-me-expiration:2592000000}")  // 默认30天
     private Long rememberMeExpiration;
 
+    @Value("${jwt.refresh-window:3600000}")  // 默认1小时（过期前1小时内可以刷新）
+    private Long refreshWindow;
+
     /**
      * 生成JWT Token
      */
@@ -99,6 +102,59 @@ public class JwtService {
      */
     public long getExpirationTime(boolean rememberMe) {
         return rememberMe ? rememberMeExpiration : expiration;
+    }
+
+    /**
+     * 检查Token是否即将过期（在刷新窗口期内）
+     */
+    public boolean shouldRefreshToken(String token) {
+        try {
+            Claims claims = extractClaims(token);
+            Date expiration = claims.getExpiration();
+            long timeToExpiry = expiration.getTime() - System.currentTimeMillis();
+            return timeToExpiry > 0 && timeToExpiry <= refreshWindow;
+        } catch (Exception e) {
+            log.error("Error checking if token should refresh: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * 检查Token是否已过期
+     */
+    public boolean isTokenExpired(String token) {
+        try {
+            Claims claims = extractClaims(token);
+            Date expiration = claims.getExpiration();
+            return expiration.before(new Date());
+        } catch (Exception e) {
+            log.error("Error checking if token is expired: {}", e.getMessage());
+            return true;
+        }
+    }
+
+    /**
+     * 刷新Token（生成新的Token）
+     * 原Token必须未过期，但在刷新窗口期内
+     */
+    public String refreshToken(String oldToken) {
+        Claims claims = extractClaims(oldToken);
+        
+        String username = claims.getSubject();
+        Long userId = claims.get("userId", Long.class);
+        String role = claims.get("role", String.class);
+        
+        Date now = new Date();
+        Date expiryDate = new Date(now.getTime() + expiration);
+
+        return Jwts.builder()
+                .subject(username)
+                .claim("userId", userId)
+                .claim("role", role)
+                .issuedAt(now)
+                .expiration(expiryDate)
+                .signWith(getSigningKey())
+                .compact();
     }
 
     /**

@@ -155,6 +155,57 @@ public class AuthenticationService {
     }
 
     /**
+     * 刷新Token
+     * 如果原token在刷新窗口期内，则生成新token
+     * 如果原token已过期太久，则需要重新登录
+     */
+    @Transactional
+    public RefreshTokenResponse refreshToken(String oldToken) {
+        log.info("Token refresh request");
+
+        // 检查原token是否有效
+        if (!jwtService.validateToken(oldToken)) {
+            log.warn("Invalid token provided for refresh");
+            return RefreshTokenResponse.builder()
+                    .needsRelogin(true)
+                    .build();
+        }
+
+        // 检查原token是否已过期
+        if (jwtService.isTokenExpired(oldToken)) {
+            log.warn("Expired token provided for refresh");
+            return RefreshTokenResponse.builder()
+                    .needsRelogin(true)
+                    .build();
+        }
+
+        // 检查是否在刷新窗口期内
+        if (!jwtService.shouldRefreshToken(oldToken)) {
+            log.info("Token not in refresh window, returning existing token");
+            // 不在刷新窗口期，不需要刷新
+            return RefreshTokenResponse.builder()
+                    .token(oldToken)
+                    .type("Bearer")
+                    .expiresIn(jwtService.getExpirationTime(false))
+                    .needsRelogin(false)
+                    .build();
+        }
+
+        // 生成新token
+        String newToken = jwtService.refreshToken(oldToken);
+        long expiresIn = jwtService.getExpirationTime(false);
+
+        log.info("Token refreshed successfully");
+
+        return RefreshTokenResponse.builder()
+                .token(newToken)
+                .type("Bearer")
+                .expiresIn(expiresIn)
+                .needsRelogin(false)
+                .build();
+    }
+
+    /**
      * 获取客户端IP地址
      */
     private String getClientIp(HttpServletRequest request) {

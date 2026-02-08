@@ -5,7 +5,7 @@ import { Input } from '../components/ui/Input'
 import { useChannels, useCreateChannel, useDeleteChannel, useToggleChannel, useProviders } from '../hooks/useChannels'
 import { useModels } from '../hooks/useModels'
 import type { Channel, CreateChannelDto } from '../types'
-import { Plus, Pencil, Trash2, Power, CheckCircle, XCircle, Loader2 } from 'lucide-react'
+import { Plus, Pencil, Trash2, Power, CheckCircle, XCircle, Loader2, Copy, Check } from 'lucide-react'
 
 const Channels: React.FC = () => {
   const { data: channels, isLoading } = useChannels()
@@ -17,6 +17,7 @@ const Channels: React.FC = () => {
   const createChannelMutation = useCreateChannel()
 
   const [showForm, setShowForm] = useState(false)
+  const [copiedField, setCopiedField] = useState<string | null>(null)
   const [formData, setFormData] = useState<CreateChannelDto>({
     name: '',
     providerId: 0,
@@ -60,6 +61,16 @@ const Channels: React.FC = () => {
 
   const handleToggle = (id: number) => {
     toggleChannelMutation.mutate(id)
+  }
+
+  const handleCopy = async (text: string, fieldId: string) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopiedField(fieldId)
+      setTimeout(() => setCopiedField(null), 1000)
+    } catch (error) {
+      console.error('复制失败:', error)
+    }
   }
 
   if (isLoading) {
@@ -126,13 +137,35 @@ const Channels: React.FC = () => {
                         </div>
                         <div>
                           <span className="font-medium">模型:</span>{' '}
-                          {channel.modelName}
+                          <span className="text-slate-900">{channel.modelName}</span>
+                          <button
+                            onClick={() => handleCopy(channel.modelName, `modelName-${channel.id}`)}
+                            className="ml-1.5 inline-flex items-center p-1 text-slate-400 hover:text-primary-600 transition-colors rounded hover:bg-slate-100"
+                            title="复制模型名称"
+                          >
+                            {copiedField === `modelName-${channel.id}` ? (
+                              <Check className="h-3.5 w-3.5 text-green-600" />
+                            ) : (
+                              <Copy className="h-3.5 w-3.5" />
+                            )}
+                          </button>
                         </div>
                         <div>
                           <span className="font-medium">别名:</span>{' '}
                           <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">
                             {channel.modelAlias}
                           </code>
+                          <button
+                            onClick={() => handleCopy(channel.modelAlias, `modelAlias-${channel.id}`)}
+                            className="ml-1.5 inline-flex items-center p-1 text-slate-400 hover:text-primary-600 transition-colors rounded hover:bg-slate-100"
+                            title="复制模型别名"
+                          >
+                            {copiedField === `modelAlias-${channel.id}` ? (
+                              <Check className="h-3.5 w-3.5 text-green-600" />
+                            ) : (
+                              <Copy className="h-3.5 w-3.5" />
+                            )}
+                          </button>
                         </div>
                         <div>
                           <span className="font-medium">权重:</span>{' '}
@@ -261,7 +294,17 @@ const Channels: React.FC = () => {
                     ) : (
                       <select
                         value={formData.modelName}
-                        onChange={(e) => setFormData({ ...formData, modelName: e.target.value })}
+                        onChange={(e) => {
+                          const selectedModelId = e.target.value
+                          const selectedModel = models?.find(m => m.modelId === selectedModelId)
+
+                          setFormData({
+                            ...formData,
+                            modelName: selectedModelId,
+                            name: selectedModel?.displayName || formData.name,
+                            modelAlias: selectedModel?.modelId || formData.modelAlias
+                          })
+                        }}
                         disabled={!selectedProvider || !models || models.length === 0}
                         className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 disabled:bg-slate-100 disabled:cursor-not-allowed"
                         required

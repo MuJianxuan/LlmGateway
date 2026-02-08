@@ -7,6 +7,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.ai.llmGateway.dto.LoginLogResponse;
 import org.ai.llmGateway.dto.LoginRequest;
 import org.ai.llmGateway.dto.LoginResponse;
+import org.ai.llmGateway.dto.RefreshTokenRequest;
+import org.ai.llmGateway.dto.RefreshTokenResponse;
 import org.ai.llmGateway.dto.UserInfo;
 import org.ai.llmGateway.service.AuthenticationService;
 import org.springframework.http.ResponseEntity;
@@ -75,5 +77,23 @@ public class AuthController {
         List<LoginLogResponse> logs = authenticationService.getLoginLogs(limit);
 
         return ResponseEntity.ok(logs);
+    }
+
+    /**
+     * 刷新Token
+     * POST /auth/refresh-token
+     */
+    @PostMapping("/refresh-token")
+    public ResponseEntity<RefreshTokenResponse> refreshToken(
+            @RequestBody RefreshTokenRequest request) {
+        log.info("Token refresh request");
+
+        RefreshTokenResponse response = authenticationService.refreshToken(request.token());
+
+        if (response.needsRelogin()) {
+            return ResponseEntity.status(401).body(response);
+        }
+
+        return ResponseEntity.ok(response);
     }
 }

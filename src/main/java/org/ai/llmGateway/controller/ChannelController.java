@@ -54,11 +54,9 @@ public class ChannelController {
     }
 
     @PatchMapping("/{id}/toggle")
-    public ResponseEntity<ChannelResponse> toggleChannel(
-            @PathVariable Long id,
-            @RequestParam Boolean enabled) {
-        log.info("Toggling channel: id={}, enabled={}", id, enabled);
-        ChannelResponse channel = channelService.toggleChannel(id, enabled);
+    public ResponseEntity<ChannelResponse> toggleChannel(@PathVariable Long id) {
+        log.info("Toggling channel: id={}", id);
+        ChannelResponse channel = channelService.toggleChannel(id);
         return ResponseEntity.ok(channel);
     }
 

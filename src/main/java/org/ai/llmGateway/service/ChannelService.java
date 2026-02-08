@@ -178,16 +178,18 @@ public class ChannelService {
      * 启用/禁用渠道
      */
     @Transactional
-    public ChannelResponse toggleChannel(Long id, Boolean enabled) {
+    public ChannelResponse toggleChannel(Long id) {
         Channel channel = channelRepository.findById(id)
                 .orElseThrow(() -> new ChannelNotFoundException("Channel not found with id: " + id));
 
-        channel.setEnabled(enabled);
+        // 自动反转当前状态
+        boolean newEnabled = !channel.getEnabled();
+        channel.setEnabled(newEnabled);
         channel.setUpdatedAt(LocalDateTime.now());
 
         channel = channelRepository.save(channel);
 
-        log.info("Channel {}ed: id={}", enabled ? "enabl" : "disabl", id);
+        log.info("Channel {}ed: id={}", newEnabled ? "enabl" : "disabl", id);
 
         Provider provider = providerService.getProviderByNameId(channel.getProviderId());
         String providerName = provider != null ? provider.getName() : "Unknown";

@@ -1,5 +1,6 @@
 import axios, { AxiosError } from 'axios'
 import { API_BASE_URL } from '../utils/constants'
+import { authActions } from '../stores/authStore'
 
 // 创建Axios实例
 export const api = axios.create({
@@ -28,16 +29,38 @@ api.interceptors.request.use(
 // 响应拦截器 - 统一错误处理
 api.interceptors.response.use(
   (response) => response,
-  (error: AxiosError) => {
+  async (error: AxiosError) => {
+    const originalRequest = error.config as any
+
     // 统一错误处理
     if (error.response) {
-      // 服务器返回错误状态码
       const { status, data } = error.response
-      
+
       switch (status) {
         case 401:
-          // 未授权，跳转到登录页
-          localStorage.removeItem('auth_token')
+          // 未授权处理
+          if (!originalRequest._retry) {
+            originalRequest._retry = true
+
+            try {
+              // 尝试刷新token
+              const refreshed = await authActions.refreshToken()
+
+              if (refreshed) {
+                // 刷新成功，重试原请求
+                const newToken = localStorage.getItem('auth_token')
+                if (newToken) {
+                  originalRequest.headers.Authorization = `Bearer ${newToken}`
+                  return api(originalRequest)
+                }
+              }
+            } catch (refreshError) {
+              console.error('Token refresh failed:', refreshError)
+            }
+          }
+
+          // 刷新失败或重试后仍然401，清除认证状态并跳转登录
+          authActions.clearAuth()
           window.location.href = '/login'
           break
         case 403:

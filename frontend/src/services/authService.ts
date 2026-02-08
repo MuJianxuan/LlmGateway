@@ -28,4 +28,17 @@ export const authService = {
     const response = await api.get<UserInfo>('/auth/me')
     return response.data
   },
+
+  /**
+   * 刷新Token
+   */
+  async refreshToken(token: string): Promise<{
+    token: string
+    type: string
+    expiresIn: number
+    needsRelogin: boolean
+  }> {
+    const response = await api.post('/auth/refresh-token', { token })
+    return response.data
+  },
 }
