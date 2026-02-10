@@ -413,6 +413,18 @@ public class ModelService {
             .orElseThrow(() -> new ModelNotFoundException("Model not found with id: " + modelId));
     }
 
+    /**
+     * 根据提供商ID和模型ID获取模型
+     * 
+     * @param providerId 提供商ID
+     * @param modelId 模型ID（如: gpt-4, claude-3-opus-20240229）
+     * @return 模型实体，如果不存在返回null
+     */
+    public Model getModelByProviderAndModelId(Long providerId, String modelId) {
+        return modelRepository.findByProviderIdAndModelId(providerId, modelId)
+            .orElse(null);
+    }
+
     private ModelResponse toResponse(Model model) {
         return ModelResponse.builder()
             .id(model.getId())

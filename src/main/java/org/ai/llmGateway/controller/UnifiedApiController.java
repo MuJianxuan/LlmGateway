@@ -39,6 +39,7 @@ public class UnifiedApiController {
     private final ApiKeyService apiKeyService;
     private final ChannelService channelService;
     private final ProviderService providerService;
+    private final ModelService modelService;
     private final MonitorService monitorService;
     private final LlmProviderService llmProviderService;
     private final ObjectMapper objectMapper;
@@ -81,11 +82,16 @@ public class UnifiedApiController {
             return ResponseEntity.badRequest().body(createErrorResponse("invalid_request", "Model is required"));
         }
 
-        // 选择渠道
-        Channel channel = channelService.getChannelByModelAlias(modelAlias);
-        if (channel == null) {
+        // 选择渠道（校验启用和健康状态）
+        Channel channel;
+        try {
+            channel = channelService.getActiveChannelByModelAlias(modelAlias);
+        } catch (org.ai.llmGateway.exception.ChannelNotFoundException e) {
             log.warn("[{}] Model not found: {}", requestId, modelAlias);
             return ResponseEntity.badRequest().body(createErrorResponse("invalid_request", "Model not found: " + modelAlias));
+        } catch (IllegalStateException e) {
+            log.warn("[{}] Channel unavailable: {}", requestId, e.getMessage());
+            return ResponseEntity.status(403).body(createErrorResponse("channel_unavailable", e.getMessage()));
         }
 
         // 获取提供商
@@ -93,6 +99,22 @@ public class UnifiedApiController {
         if (provider == null) {
             log.warn("[{}] Provider not found: {}", requestId, channel.getProviderId());
             return ResponseEntity.status(500).body(createErrorResponse("internal_error", "Provider not found"));
+        }
+
+        // 校验提供商启用状态
+        if (!provider.getEnabled()) {
+            log.warn("[{}] Provider is disabled: providerId={}, providerName={}", 
+                    requestId, provider.getId(), provider.getName());
+            return ResponseEntity.status(403).body(createErrorResponse("provider_unavailable", 
+                    "Provider '" + provider.getName() + "' is disabled"));
+        }
+
+        // 校验渠道关联的模型状态
+        try {
+            channelService.validateChannelModelStatus(channel, modelService);
+        } catch (IllegalStateException e) {
+            log.warn("[{}] Model unavailable: {}", requestId, e.getMessage());
+            return ResponseEntity.status(403).body(createErrorResponse("model_unavailable", e.getMessage()));
         }
 
         // 检查是否为流式请求
@@ -326,11 +348,16 @@ public class UnifiedApiController {
             return ResponseEntity.badRequest().body(createAnthropicErrorResponse("invalid_request_error", "Model is required"));
         }
 
-        // 选择渠道
-        Channel channel = channelService.getChannelByModelAlias(modelAlias);
-        if (channel == null) {
+        // 选择渠道（校验启用和健康状态）
+        Channel channel;
+        try {
+            channel = channelService.getActiveChannelByModelAlias(modelAlias);
+        } catch (org.ai.llmGateway.exception.ChannelNotFoundException e) {
             log.warn("[{}] Model not found: {}", requestId, modelAlias);
             return ResponseEntity.badRequest().body(createAnthropicErrorResponse("invalid_request_error", "Model not found: " + modelAlias));
+        } catch (IllegalStateException e) {
+            log.warn("[{}] Channel unavailable: {}", requestId, e.getMessage());
+            return ResponseEntity.status(403).body(createAnthropicErrorResponse("channel_unavailable", e.getMessage()));
         }
 
         // 获取提供商
@@ -338,6 +365,22 @@ public class UnifiedApiController {
         if (provider == null) {
             log.warn("[{}] Provider not found: {}", requestId, channel.getProviderId());
             return ResponseEntity.status(500).body(createAnthropicErrorResponse("internal_error", "Provider not found"));
+        }
+
+        // 校验提供商启用状态
+        if (!provider.getEnabled()) {
+            log.warn("[{}] Provider is disabled: providerId={}, providerName={}", 
+                    requestId, provider.getId(), provider.getName());
+            return ResponseEntity.status(403).body(createAnthropicErrorResponse("provider_unavailable", 
+                    "Provider '" + provider.getName() + "' is disabled"));
+        }
+
+        // 校验渠道关联的模型状态
+        try {
+            channelService.validateChannelModelStatus(channel, modelService);
+        } catch (IllegalStateException e) {
+            log.warn("[{}] Model unavailable: {}", requestId, e.getMessage());
+            return ResponseEntity.status(403).body(createAnthropicErrorResponse("model_unavailable", e.getMessage()));
         }
 
         // 检查是否为流式请求

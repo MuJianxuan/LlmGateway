@@ -128,6 +128,59 @@ public class ChannelService {
     }
 
     /**
+     * 根据模型别名获取活跃的渠道（启用且健康）
+     * 
+     * @param modelAlias 模型别名
+     * @return 启用且健康的渠道
+     * @throws ChannelNotFoundException 渠道不存在
+     * @throws IllegalStateException 渠道已禁用或不健康
+     */
+    public Channel getActiveChannelByModelAlias(String modelAlias) {
+        Channel channel = channelRepository.findByModelAlias(modelAlias)
+                .orElseThrow(() -> new ChannelNotFoundException("Model not found: " + modelAlias));
+        
+        if (!channel.getEnabled()) {
+            log.warn("Channel is disabled: modelAlias={}, channelId={}", modelAlias, channel.getId());
+            throw new IllegalStateException("Channel '" + modelAlias + "' is disabled");
+        }
+        
+        if (!"healthy".equals(channel.getHealthStatus())) {
+            log.warn("Channel is unhealthy: modelAlias={}, channelId={}, status={}", 
+                    modelAlias, channel.getId(), channel.getHealthStatus());
+            throw new IllegalStateException("Channel '" + modelAlias + "' is unhealthy (status: " + channel.getHealthStatus() + ")");
+        }
+        
+        return channel;
+    }
+
+    /**
+     * 校验渠道关联的模型状态
+     * 
+     * @param channel 渠道实体
+     * @param modelService 模型服务
+     * @throws IllegalStateException 模型已禁用
+     */
+    public void validateChannelModelStatus(Channel channel, ModelService modelService) {
+        // 根据providerId和modelName查询对应的Model
+        org.ai.llmGateway.entity.Model model = modelService.getModelByProviderAndModelId(
+            channel.getProviderId(), 
+            channel.getModelName()
+        );
+        
+        if (model != null && !model.getEnabled()) {
+            log.warn("Model is disabled: providerId={}, modelId={}, channel={}", 
+                    channel.getProviderId(), channel.getModelName(), channel.getModelAlias());
+            throw new IllegalStateException("Model '" + channel.getModelName() + "' is disabled");
+        }
+        
+        // 如果Model不存在（可能是手动创建的Channel），记录警告但不阻止请求
+        if (model == null) {
+            log.warn("Model not found in database: providerId={}, modelId={}, channel={}", 
+                    channel.getProviderId(), channel.getModelName(), channel.getModelAlias());
+        }
+    }
+
+    /**
      * 获取渠道实体
      */
     public Channel getChannelEntity(Long id) {
