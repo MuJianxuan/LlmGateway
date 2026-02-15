@@ -74,10 +74,11 @@ class UnifiedApiControllerTest {
             apiKeyService,
             channelService,
             providerService,
+            null, // modelService
             monitorService,
             llmProviderService,
             objectMapper,
-            null
+            null  // streamLogCollector
         );
 
         // 构造测试数据

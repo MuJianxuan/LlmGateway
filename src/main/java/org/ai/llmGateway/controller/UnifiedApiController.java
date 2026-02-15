@@ -397,6 +397,95 @@ public class UnifiedApiController {
     }
 
     /**
+     * POST /v1/responses - OpenAI Responses API协议
+     */
+    @PostMapping("/v1/responses")
+    public Object handleOpenAIResponses(
+            @RequestBody JsonNode requestBody,
+            @RequestHeader("Authorization") String authHeader,
+            HttpServletRequest request) {
+
+        long startTime = System.currentTimeMillis();
+        String requestId = UUID.randomUUID().toString();
+
+        log.info("[{}] OpenAI Responses API request", requestId);
+        log.info("[{}] RequestBody: {}", requestId, requestBody);
+
+        // 认证
+        ApiKey apiKey = authenticate(authHeader);
+
+        // 速率限制检查
+        try {
+            monitorService.checkRateLimit(apiKey);
+        } catch (RateLimitExceededException e) {
+            log.warn("[{}] Rate limit exceeded for key: {}", requestId, apiKey.getId());
+            return ResponseEntity.status(429).headers(headers -> {
+                headers.add("x-ratelimit-reset", String.valueOf(e.getResetTime()));
+            }).body(createErrorResponse("rate_limit_exceeded", "Rate limit exceeded"));
+        }
+
+        // 提取模型名称
+        String modelAlias = requestBody.has("model") ? requestBody.get("model").asText() : null;
+        if (modelAlias == null) {
+            return ResponseEntity.badRequest().body(createErrorResponse("invalid_request", "Model is required"));
+        }
+
+        // 选择渠道（校验启用和健康状态）
+        Channel channel;
+        try {
+            channel = channelService.getActiveChannelByModelAlias(modelAlias);
+        } catch (org.ai.llmGateway.exception.ChannelNotFoundException e) {
+            log.warn("[{}] Model not found: {}", requestId, modelAlias);
+            return ResponseEntity.badRequest().body(createErrorResponse("invalid_request", "Model not found: " + modelAlias));
+        } catch (IllegalStateException e) {
+            log.warn("[{}] Channel unavailable: {}", requestId, e.getMessage());
+            return ResponseEntity.status(403).body(createErrorResponse("channel_unavailable", e.getMessage()));
+        }
+
+        // 获取提供商
+        Provider provider = providerService.getProvider(channel.getProviderId());
+        if (provider == null) {
+            log.warn("[{}] Provider not found: {}", requestId, channel.getProviderId());
+            return ResponseEntity.status(500).body(createErrorResponse("internal_error", "Provider not found"));
+        }
+
+        // 校验提供商启用状态
+        if (!provider.getEnabled()) {
+            log.warn("[{}] Provider is disabled: providerId={}, providerName={}", 
+                    requestId, provider.getId(), provider.getName());
+            return ResponseEntity.status(403).body(createErrorResponse("provider_unavailable", 
+                    "Provider '" + provider.getName() + "' is disabled"));
+        }
+
+        // 检查提供商是否支持Responses API
+        if (provider.getSupportsResponsesApi() == null || !provider.getSupportsResponsesApi()) {
+            log.warn("[{}] Provider does not support Responses API: providerId={}", requestId, provider.getId());
+            return ResponseEntity.status(400).body(createErrorResponse("unsupported_protocol", 
+                    "Provider '" + provider.getName() + "' does not support Responses API"));
+        }
+
+        // 校验渠道关联的模型状态
+        try {
+            channelService.validateChannelModelStatus(channel, modelService);
+        } catch (IllegalStateException e) {
+            log.warn("[{}] Model unavailable: {}", requestId, e.getMessage());
+            return ResponseEntity.status(403).body(createErrorResponse("model_unavailable", e.getMessage()));
+        }
+
+        // 检查是否为流式请求
+        boolean isStream = requestBody.has("stream") && requestBody.get("stream").asBoolean();
+
+        if (isStream) {
+            // 流式响应
+            log.info("[{}] Processing stream request", requestId);
+            return handleStreamRequest(channel, provider, requestBody, apiKey, requestId, "responses");
+        } else {
+            // 非流式响应
+            return handleNonStreamRequest(channel, provider, requestBody, apiKey, requestId, "responses", startTime);
+        }
+    }
+
+    /**
      * 认证API密钥
      */
     private ApiKey authenticate(String authHeader) {

@@ -65,6 +65,12 @@ public class Provider {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
+    /**
+     * 是否支持Responses API
+     */
+    @Column(name = "supports_responses_api", nullable = false)
+    private Boolean supportsResponsesApi = false;
+
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();

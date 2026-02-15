@@ -6,6 +6,7 @@ export interface Provider {
   apiKey: string // 加密存储，前端不显示
   baseUrl?: string
   enabled: boolean
+  supportsResponsesApi?: boolean // 是否支持Responses API
   createdAt: string
   updatedAt: string
 }
@@ -86,12 +87,14 @@ export interface CreateProviderDto {
   providerType: 'openai' | 'anthropic'
   apiKey: string
   baseUrl?: string
+  supportsResponsesApi?: boolean // 是否支持Responses API
 }
 
 // 更新提供商DTO
 export interface UpdateProviderDto {
   baseUrl?: string
   apiKey?: string
+  supportsResponsesApi?: boolean // 是否支持Responses API
 }
 
 // 创建渠道DTO

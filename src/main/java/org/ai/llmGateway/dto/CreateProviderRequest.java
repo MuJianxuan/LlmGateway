@@ -28,4 +28,10 @@ public class CreateProviderRequest {
 
     @NotBlank(message = "基础URL不能为空")
     private String baseUrl;
+
+    /**
+     * 是否支持Responses API
+     */
+    @Builder.Default
+    private Boolean supportsResponsesApi = false;
 }

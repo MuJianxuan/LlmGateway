@@ -232,7 +232,7 @@ class ChannelServiceTest {
         when(channelRepository.save(any(Channel.class))).thenReturn(testChannel);
         when(providerService.getProviderByNameId(1L)).thenReturn(testProvider);
 
-        var result = channelService.toggleChannel(1L, true);
+        var result = channelService.toggleChannel(1L);
 
         assertNotNull(result);
         assertTrue(result.getEnabled());
@@ -248,7 +248,7 @@ class ChannelServiceTest {
         when(channelRepository.save(any(Channel.class))).thenReturn(testChannel);
         when(providerService.getProviderByNameId(1L)).thenReturn(testProvider);
 
-        var result = channelService.toggleChannel(1L, false);
+        var result = channelService.toggleChannel(1L);
 
         assertNotNull(result);
         assertFalse(result.getEnabled());

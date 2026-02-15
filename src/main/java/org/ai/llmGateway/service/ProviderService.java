@@ -52,6 +52,7 @@ public class ProviderService {
         provider.setApiKeyEncrypted(encryptedKey);
         provider.setBaseUrl(request.getBaseUrl());
         provider.setEnabled(true);
+        provider.setSupportsResponsesApi(request.getSupportsResponsesApi() != null ? request.getSupportsResponsesApi() : false);
         provider.setCreatedAt(LocalDateTime.now());
         provider.setUpdatedAt(LocalDateTime.now());
 
@@ -253,6 +254,7 @@ public class ProviderService {
                 .providerType(provider.getProviderType())
                 .baseUrl(provider.getBaseUrl())
                 .enabled(provider.getEnabled())
+                .supportsResponsesApi(provider.getSupportsResponsesApi())
                 .createdAt(provider.getCreatedAt())
                 .updatedAt(provider.getUpdatedAt())
                 .build();
@@ -277,6 +279,11 @@ public class ProviderService {
         if (request.getApiKey() != null && !request.getApiKey().isEmpty()) {
             String encryptedKey = CryptoUtil.encrypt(request.getApiKey());
             provider.setApiKeyEncrypted(encryptedKey);
+        }
+
+        // 更新 supportsResponsesApi
+        if (request.getSupportsResponsesApi() != null) {
+            provider.setSupportsResponsesApi(request.getSupportsResponsesApi());
         }
 
         provider.setUpdatedAt(LocalDateTime.now());

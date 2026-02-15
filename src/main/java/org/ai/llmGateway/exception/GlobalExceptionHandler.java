@@ -6,6 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -128,6 +129,22 @@ public class GlobalExceptionHandler {
         response.put("message", ex.getMessage());
 
         return ResponseEntity.badRequest().body(response);
+    }
+
+    /**
+     * 处理WebClient响应异常
+     */
+    @ExceptionHandler(WebClientResponseException.class)
+    public ResponseEntity<Map<String, Object>> handleWebClientResponseException(WebClientResponseException ex) {
+        log.error("WebClient request failed: status={}, response={}", ex.getStatusCode(), ex.getResponseBodyAsString());
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("error", "external_api_error");
+        response.put("message", "External API request failed");
+        response.put("status", ex.getStatusCode().value());
+        response.put("details", ex.getResponseBodyAsString());
+
+        return ResponseEntity.status(ex.getStatusCode()).body(response);
     }
 
     /**

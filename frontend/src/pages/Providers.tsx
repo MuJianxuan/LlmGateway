@@ -23,14 +23,16 @@ const Providers: React.FC = () => {
   const [showModelDialog, setShowModelDialog] = useState(false)
   const [editFormData, setEditFormData] = useState<UpdateProviderDto>({
     baseUrl: '',
-    apiKey: ''
+    apiKey: '',
+    supportsResponsesApi: false
   })
 
   const [formData, setFormData] = useState<CreateProviderDto>({
     name: '',
     providerType: 'openai',
     apiKey: '',
-    baseUrl: 'https://api.openai.com'
+    baseUrl: 'https://api.openai.com',
+    supportsResponsesApi: false
   })
 
   const handleDelete = (id: number) => {
@@ -63,7 +65,8 @@ const Providers: React.FC = () => {
       name: '',
       providerType: 'openai',
       apiKey: '',
-      baseUrl: 'https://api.openai.com'
+      baseUrl: 'https://api.openai.com',
+      supportsResponsesApi: false
     })
   }
 
@@ -79,7 +82,8 @@ const Providers: React.FC = () => {
     setEditingProvider(provider)
     setEditFormData({
       baseUrl: provider.baseUrl || '',
-      apiKey: ''
+      apiKey: '',
+      supportsResponsesApi: provider.supportsResponsesApi || false
     })
   }
 
@@ -91,13 +95,13 @@ const Providers: React.FC = () => {
         data: editFormData
       })
       setEditingProvider(null)
-      setEditFormData({ baseUrl: '', apiKey: '' })
+      setEditFormData({ baseUrl: '', apiKey: '', supportsResponsesApi: false })
     }
   }
 
   const cancelEdit = () => {
     setEditingProvider(null)
-    setEditFormData({ baseUrl: '', apiKey: '' })
+    setEditFormData({ baseUrl: '', apiKey: '', supportsResponsesApi: false })
   }
 
   const handleSyncClick = (provider: Provider) => {
@@ -207,6 +211,19 @@ const Providers: React.FC = () => {
                   />
                 </div>
 
+                <div className="flex items-center space-x-2">
+                  <input
+                    type="checkbox"
+                    id="supportsResponsesApi"
+                    checked={formData.supportsResponsesApi || false}
+                    onChange={(e) => setFormData({ ...formData, supportsResponsesApi: e.target.checked })}
+                    className="h-4 w-4 rounded border-slate-300 text-primary-600 focus:ring-primary-500 cursor-pointer"
+                  />
+                  <label htmlFor="supportsResponsesApi" className="text-sm font-medium text-slate-700 cursor-pointer">
+                    支持Responses API (/v1/responses)
+                  </label>
+                </div>
+
                 <div className="flex space-x-2">
                   <Button
                     type="submit"
@@ -265,6 +282,19 @@ const Providers: React.FC = () => {
                     required
                     className="cursor-text"
                   />
+                </div>
+
+                <div className="flex items-center space-x-2">
+                  <input
+                    type="checkbox"
+                    id="editSupportsResponsesApi"
+                    checked={editFormData.supportsResponsesApi || false}
+                    onChange={(e) => setEditFormData({ ...editFormData, supportsResponsesApi: e.target.checked })}
+                    className="h-4 w-4 rounded border-slate-300 text-primary-600 focus:ring-primary-500 cursor-pointer"
+                  />
+                  <label htmlFor="editSupportsResponsesApi" className="text-sm font-medium text-slate-700 cursor-pointer">
+                    支持Responses API (/v1/responses)
+                  </label>
                 </div>
 
                 <div className="flex space-x-2">

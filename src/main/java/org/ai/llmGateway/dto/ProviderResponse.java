@@ -23,6 +23,7 @@ public class ProviderResponse {
     private Boolean enabled;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private Boolean supportsResponsesApi;
 
     // 不返回加密的API密钥
 }

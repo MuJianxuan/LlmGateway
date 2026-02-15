@@ -5,9 +5,9 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/**
- * 更新提供商请求
- */
+    /**
+     * 更新提供商请求
+     */
 @Data
 @Builder
 @NoArgsConstructor
@@ -17,4 +17,9 @@ public class UpdateProviderRequest {
     private String baseUrl;
     
     private String apiKey;
+
+    /**
+     * 是否支持Responses API
+     */
+    private Boolean supportsResponsesApi;
 }
